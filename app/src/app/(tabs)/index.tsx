@@ -16,6 +16,7 @@ import {
 import { useDayLog } from "../../lib/useDayLog";
 import { errorMessage, type ProductDetail } from "../../api";
 import { useSession } from "../../session";
+import { membersOnly } from "../../components/MembersOnly";
 import { fonts, onPhoto, radius, themed } from "../../theme";
 
 const HABITS = [
@@ -26,7 +27,9 @@ const HABITS = [
 
 const MG_PER_POUCH = 60;
 
-export default function Today() {
+export default membersOnly(Today);
+
+function Today() {
   const s = useS();
   const { email, access, signOut, deleteAccount } = useSession();
   const { ready, entry, streak, savesNote, crowd, today, firstDay, update } = useDayLog();

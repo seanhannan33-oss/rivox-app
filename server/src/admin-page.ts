@@ -64,7 +64,7 @@ export const ADMIN_PAGE = String.raw`<!doctype html>
       </div>
       <div>
         <label for="audience">WHO SEES IT</label>
-        <select id="audience"><option value="all">Every member</option><option value="no_curfew">No Curfew subscribers</option><option value="pouches">Pouch subscribers</option></select>
+        <select id="audience"><option value="all">Every subscriber</option><option value="everyone">Everyone with the app</option><option value="no_curfew">No Curfew subscribers</option><option value="pouches">Pouch subscribers</option></select>
       </div>
     </div>
     <label for="title">HEADLINE (60 max)</label>
@@ -104,7 +104,7 @@ export const ADMIN_PAGE = String.raw`<!doctype html>
     <h2>Send a push</h2>
     <p class="sub">Straight to members' lock screens. Use it like you mean it.</p>
     <label for="pAudience">WHO GETS IT</label>
-    <select id="pAudience"><option value="all">Every member</option><option value="no_curfew">No Curfew subscribers</option><option value="pouches">Pouch subscribers</option></select>
+    <select id="pAudience"><option value="all">Every subscriber</option><option value="everyone">Everyone with the app</option><option value="no_curfew">No Curfew subscribers</option><option value="pouches">Pouch subscribers</option></select>
     <label for="pTitle">TITLE (50 max)</label>
     <input id="pTitle" maxlength="50">
     <label for="pBody">MESSAGE (150 max)</label>
@@ -160,7 +160,7 @@ export const ADMIN_PAGE = String.raw`<!doctype html>
       var tag = el("div", "tag");
       var state = d.live ? el("b", "", "LIVE") : el("i", "", d.startsAt > Date.now() ? "SCHEDULED" : "ENDED");
       tag.append(state, " · " + (d.kind === "deal" ? "APP-ONLY DEAL" : "FLAVOR DROP") + " · " +
-        (d.audience === "all" ? "EVERY MEMBER" : d.audience === "no_curfew" ? "NO CURFEW" : "POUCHES"));
+        (d.audience === "everyone" ? "EVERYONE" : d.audience === "all" ? "EVERY SUBSCRIBER" : d.audience === "no_curfew" ? "NO CURFEW" : "POUCHES"));
       var link = el("a", "", d.url);
       link.href = d.url; link.target = "_blank"; link.rel = "noopener noreferrer";
       var times = el("p", "hint", "Starts " + when(d.startsAt) + (d.endsAt ? " · Ends " + when(d.endsAt) : " · No end date"));

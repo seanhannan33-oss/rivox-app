@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, Modal, Pressable, Share, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RANKS, currentRank, nextRank, type Rank } from "../lib/days";
-import { useDayLog } from "../lib/useDayLog";
+import { useDayLog, useDayLogIfMember } from "../lib/useDayLog";
 import { useSession } from "../session";
 import { fonts, radius, themed } from "../theme";
 import { Button } from "./ui";
@@ -127,8 +127,9 @@ export function RankUp() {
 
 /** The name to show on the member pill: their rank once they have one. */
 export function useRankLabel(): string {
-  const { best } = useDayLog();
-  return currentRank(best)?.name ?? "RIVOX MEMBER";
+  const log = useDayLogIfMember();
+  if (!log) return "RIVOX SHOP";
+  return currentRank(log.best)?.name ?? "RIVOX MEMBER";
 }
 
 const useS = themed((colors) =>

@@ -294,12 +294,11 @@ export function createApp(deps: Deps) {
     }
   });
 
-  // A phone signing up for alerts. The member chose this in the app: nothing is registered without a tap.
+  // A phone signing up for alerts. They chose this in the app: nothing is registered without a tap.
   app.post("/push/register", async (c) => {
     const address = sessionEmail(c);
     if (!address) return c.json({ error: "unauthorized" }, 401);
-    const member = await store.getMember(address);
-    if (!member || !member.access.allowed) return c.json({ error: "members_only" }, 403);
+    // Anyone signed in can get alerts. Who a given push reaches is decided when it's sent.
     const body = (await c.req.json().catch(() => null)) as { token?: unknown; platform?: unknown } | null;
     if (!isPushToken(body?.token)) return c.json({ error: "invalid_request" }, 400);
     const platform = body?.platform === "android" ? "android" : "ios";
@@ -327,14 +326,14 @@ export function createApp(deps: Deps) {
     return c.json({ ok: true });
   });
 
-  // Live drops for the signed-in member. Only what's meant for their subscription.
+  // Live drops for whoever is signed in.
   app.get("/drops", async (c) => {
     const header = c.req.header("Authorization") ?? "";
     const address = readSession(header.startsWith("Bearer ") ? header.slice(7) : undefined, config.sessionSecret, now());
     if (!address) return c.json({ error: "unauthorized" }, 401);
+    // The shop is open to everyone. Subscribers also see the deals meant only for them.
     const member = await store.getMember(address);
-    if (!member || !member.access.allowed) return c.json({ error: "members_only" }, 403);
-    return c.json({ drops: dropsFor(await store.listDrops(), member.access, now()) });
+    return c.json({ drops: dropsFor(await store.listDrops(), member?.access, now()) });
   });
 
   // Meal photo -> protein estimate. Members only, capped per day because each one costs money.

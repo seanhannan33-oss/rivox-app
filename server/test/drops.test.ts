@@ -62,7 +62,7 @@ test("bad drops are refused with a plain reason", () => {
     return r.ok ? "" : r.error;
   };
   assert.match(bad({ kind: "news" }), /type/);
-  assert.match(bad({ audience: "everyone" }), /who sees/);
+  assert.match(bad({ audience: "the world" }), /who sees/);
   assert.match(bad({ title: "  " }), /Headline/);
   assert.match(bad({ title: "x".repeat(61) }), /Headline/);
   assert.match(bad({ body: "" }), /Details/);

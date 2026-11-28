@@ -16,7 +16,8 @@ import { fonts, onPhoto, radius, themed, useColors } from "../../theme";
 export default function Shop() {
   const s = useS();
   const colors = useColors();
-  const { token, email, signOut } = useSession();
+  const { token, email, signOut, status } = useSession();
+  const member = status === "member";
   const shop = useCart(email);
   const rankLabel = useRankLabel();
   const [reloadKey, setReloadKey] = useState(0);
@@ -35,11 +36,7 @@ export default function Shop() {
         await signOut(); // session ran out
         return;
       }
-      setError(
-        err instanceof ApiError && err.code === "members_only"
-          ? "Drops are for active members. Check your subscription."
-          : errorMessage(err),
-      );
+      setError(errorMessage(err));
     }
   }, [token, signOut]);
 
@@ -90,8 +87,13 @@ export default function Shop() {
 
           <View style={s.body}>
             <Label>SHOP</Label>
-            <Headline style={s.h1}>MEMBERS</Headline>
-            <Headline style={s.yellow}>GO FIRST.</Headline>
+            <Headline style={s.h1}>{member ? "MEMBERS" : "OPEN TO ALL."}</Headline>
+            <Headline style={s.yellow}>{member ? "GO FIRST." : "MEMBERS GET MORE."}</Headline>
+            {member ? null : (
+              <Body style={s.state}>
+                Deals here are for everyone. Subscribers get extra ones, plus the Today, Train and Fuel tabs.
+              </Body>
+            )}
 
             <Alerts token={token} />
 
@@ -198,7 +200,7 @@ function DropCard({ drop, now }: { drop: Drop; now: number }) {
   const colors = useColors();
   const deal = drop.kind === "deal";
   const ends = endsLabel(drop.endsAt, now);
-  const tag = [deal ? "APP-ONLY DEAL" : "FLAVOR DROP", ends].filter(Boolean).join(" · ");
+  const tag = [deal ? (drop.audience === "everyone" ? "APP-ONLY DEAL" : "SUBSCRIBER DEAL") : "FLAVOR DROP", ends].filter(Boolean).join(" · ");
   return (
     <View style={[s.card, deal ? s.cardDeal : s.cardFlavor]}>
       <Text style={[s.tag, { color: deal ? colors.accent : colors.alert }]}>{tag}</Text>

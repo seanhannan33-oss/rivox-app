@@ -25,6 +25,7 @@ import { useDayLog } from "../../lib/useDayLog";
 import { useTrainLog } from "../../lib/useTrainLog";
 import { useRankLabel } from "../../components/Ranks";
 import { useSession } from "../../session";
+import { membersOnly } from "../../components/MembersOnly";
 import { fonts, onPhoto, radius, themed } from "../../theme";
 
 const STATE_TEXT: Record<DayState, string> = {
@@ -34,7 +35,9 @@ const STATE_TEXT: Record<DayState, string> = {
   ahead: "NO EXCUSES YET",
 };
 
-export default function Train() {
+export default membersOnly(Train);
+
+function Train() {
   const rankLabel = useRankLabel();
   const s = useS();
   const { access } = useSession();

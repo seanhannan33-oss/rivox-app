@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { Access, Product } from "./access.ts";
 
 export type DropKind = "deal" | "flavor";
-export type Audience = "all" | Product;
+/** "everyone" is anyone with the app. "all" is every subscriber. A product name is that product's subscribers. */
+export type Audience = "everyone" | "all" | Product;
 
 export interface Drop {
   id: string;
   kind: DropKind;
-  /** Who sees it. "all" means every member. */
+  /** Who sees it. */
   audience: Audience;
   title: string;
   body: string;
@@ -24,7 +25,7 @@ export interface Drop {
 }
 
 const KINDS: DropKind[] = ["deal", "flavor"];
-const AUDIENCES: Audience[] = ["all", "no_curfew", "pouches"];
+const AUDIENCES: Audience[] = ["everyone", "all", "no_curfew", "pouches"];
 const LIMITS = { title: 60, body: 240, cta: 28 };
 
 function text(value: unknown, max: number): string | null {
@@ -100,10 +101,17 @@ export function isLive(drop: Drop, now: number): boolean {
   return drop.startsAt <= now && (drop.endsAt === null || drop.endsAt > now);
 }
 
-/** What one member should see right now: live, meant for them, ending soonest first. */
-export function dropsFor(all: Drop[], access: Access, now: number): Drop[] {
-  if (!access.allowed) return [];
+/** Whether someone with this access is in an audience. No access at all still counts for "everyone". */
+export function inAudience(access: Access | undefined, audience: Audience): boolean {
+  if (audience === "everyone") return true;
+  if (!access?.allowed) return false;
+  return audience === "all" || access.products.includes(audience);
+}
+
+/** What one person should see right now: live, meant for them, subscriber deals first, then ending soonest. */
+export function dropsFor(all: Drop[], access: Access | undefined, now: number): Drop[] {
+  const open = (d: Drop) => (d.audience === "everyone" ? 1 : 0);
   return all
-    .filter((d) => isLive(d, now) && (d.audience === "all" || access.products.includes(d.audience)))
-    .sort((a, b) => (a.endsAt ?? Infinity) - (b.endsAt ?? Infinity) || b.startsAt - a.startsAt);
+    .filter((d) => isLive(d, now) && inAudience(access, d.audience))
+    .sort((a, b) => open(a) - open(b) || (a.endsAt ?? Infinity) - (b.endsAt ?? Infinity) || b.startsAt - a.startsAt);
 }

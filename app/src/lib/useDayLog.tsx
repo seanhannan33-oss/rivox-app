@@ -118,6 +118,11 @@ export function DayLogProvider({ children }: { children: ReactNode }) {
   return <DayLogContext.Provider value={value}>{children}</DayLogContext.Provider>;
 }
 
+/** The same, but null for someone without a subscription, who has no check-ins to share. */
+export function useDayLogIfMember(): DayLogValue | null {
+  return useContext(DayLogContext);
+}
+
 export function useDayLog(): DayLogValue {
   const v = useContext(DayLogContext);
   if (!v) throw new Error("useDayLog must be used inside DayLogProvider");

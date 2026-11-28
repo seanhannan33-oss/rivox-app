@@ -64,7 +64,7 @@ export function fetchMe(token: string): Promise<{ email: string; access: Access;
 export interface Drop {
   id: string;
   kind: "deal" | "flavor";
-  audience: "all" | Product;
+  audience: "everyone" | "all" | Product;
   title: string;
   body: string;
   cta: string;

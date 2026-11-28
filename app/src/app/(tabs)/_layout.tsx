@@ -1,13 +1,22 @@
 import { useRouter } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { listenForPushes, pushAvailable } from "../../lib/push";
 import { DayLogProvider } from "../../lib/useDayLog";
+import { useSession } from "../../session";
 import { fonts, useColors } from "../../theme";
 
 export default function TabsLayout() {
   const colors = useColors();
   const router = useRouter();
+  const { status } = useSession();
+  const member = status === "member";
+  // Without a subscription the shop is the app, so open there.
+  useEffect(() => {
+    if (!member) router.replace("/shop");
+    // Only on arrival: after that they can look at the locked tabs if they want.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Tapping an alert opens the tab it was about.
   useEffect(() => {
     if (!pushAvailable()) return;
@@ -26,7 +35,7 @@ export default function TabsLayout() {
   }, [router]);
 
   return (
-    <DayLogProvider>
+    <Members on={member}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -44,6 +53,11 @@ export default function TabsLayout() {
       <Tabs.Screen name="fuel" options={{ title: "FUEL" }} />
       <Tabs.Screen name="shop" options={{ title: "SHOP" }} />
     </Tabs>
-    </DayLogProvider>
+    </Members>
   );
+}
+
+/** Check-ins, streaks and points only exist for subscribers, so only they get the shared copy. */
+function Members({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <DayLogProvider>{children}</DayLogProvider> : <>{children}</>;
 }

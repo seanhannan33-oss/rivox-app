@@ -62,11 +62,11 @@ export default function SignIn() {
       <View style={s.logoPlate}>
         <Image source={require("../../assets/brand/logo.png")} style={s.logo} resizeMode="contain" accessibilityLabel="Rivox Labs" />
       </View>
-      <Headline>MEMBERS ONLY.</Headline>
-      <Headline style={s.yellow}>PROVE IT.</Headline>
+      <Headline>GET IN.</Headline>
+      <Headline style={s.yellow}>PROVE IT'S YOU.</Headline>
       <Body style={s.intro}>
-        Enter the email on your Rivox subscription. No Curfew or pouches, either one gets you in. We send a code. No
-        password, because you would forget it.
+        Enter your email and we send a code. The shop is open to everyone. Use the email on your Rivox subscription
+        to unlock the rest. No password, because you would forget it.
       </Body>
 
       <Label style={s.label}>YOUR EMAIL</Label>

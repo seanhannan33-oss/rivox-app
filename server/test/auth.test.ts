@@ -277,8 +277,18 @@ test("a posted deal reaches the right members only, then can be edited and remov
   assert.equal(nc.status, 200);
   assert.deepEqual(nc.body.drops.map((d: any) => d.title), ["20% off your next box"]);
   assert.deepEqual((await feed("pouch@example.com")).body.drops, []);
-  assert.equal((await feed("none@example.com")).status, 403);
+  // No subscription: they're let in, and see no subscriber deals.
+  const free = await feed("none@example.com");
+  assert.equal(free.status, 200);
+  assert.deepEqual(free.body.drops, []);
   assert.equal((await app.request("/drops")).status, 401);
+
+  // A deal for everyone with the app reaches them too, listed after the subscriber deal.
+  const open = await post("/admin/drops", { ...dealBody, audience: "everyone", title: "Free shipping this weekend" }, ADMIN);
+  assert.equal(open.status, 201);
+  assert.deepEqual((await feed("none@example.com")).body.drops.map((d: any) => d.title), ["Free shipping this weekend"]);
+  assert.deepEqual((await feed("nc@example.com")).body.drops.map((d: any) => d.title), ["20% off your next box", "Free shipping this weekend"]);
+  assert.equal((await app.request(`/admin/drops/${((await open.json()) as any).drop.id}`, { method: "DELETE", headers: ADMIN })).status, 200);
 
   const edited = await app.request(`/admin/drops/${id}`, {
     method: "PUT",
@@ -557,7 +567,7 @@ test("phones register for alerts, and a push reaches only the right members", as
   assert.equal((await post("/push/register", { token: tok("nc"), platform: "ios" }, auth["nc@example.com"])).status, 200);
   assert.equal((await post("/push/register", { token: tok("pouch"), platform: "android" }, auth["pouch@example.com"])).status, 200);
   assert.equal((await post("/push/register", { token: tok("both") }, auth["both@example.com"])).status, 200);
-  assert.equal((await post("/push/register", { token: tok("none") }, auth["none@example.com"])).status, 403);
+  assert.equal((await post("/push/register", { token: tok("none") }, auth["none@example.com"])).status, 200); // the shop is open to all
   assert.equal((await post("/push/register", { token: "not-a-token" }, auth["nc@example.com"])).status, 400);
   assert.equal((await post("/push/register", { token: tok("x") })).status, 401);
 
@@ -572,7 +582,10 @@ test("phones register for alerts, and a push reaches only the right members", as
   assert.deepEqual(pushed[0]!.message, { ...msg, tab: "drops" });
 
   await post("/admin/push", { ...msg, audience: "all" }, ADMIN);
-  assert.equal(pushed[1]!.tokens.length, 3);
+  assert.equal(pushed[1]!.tokens.length, 3); // every subscriber, not the free account
+
+  await post("/admin/push", { ...msg, audience: "everyone" }, ADMIN);
+  assert.equal(pushed[2]!.tokens.length, 4);
 });
 
 test("push needs the admin token and a real message", async () => {
@@ -580,7 +593,7 @@ test("push needs the admin token and a real message", async () => {
   assert.equal((await post("/admin/push", { title: "t", body: "b", audience: "all" })).status, 401);
   assert.equal((await post("/admin/push", { title: "", body: "b", audience: "all" }, ADMIN)).status, 400);
   assert.equal((await post("/admin/push", { title: "t", body: "x".repeat(151), audience: "all" }, ADMIN)).status, 400);
-  assert.equal((await post("/admin/push", { title: "t", body: "b", audience: "everyone" }, ADMIN)).status, 400);
+  assert.equal((await post("/admin/push", { title: "t", body: "b", audience: "the world" }, ADMIN)).status, 400);
 });
 
 test("dead tokens are forgotten, and a phone can turn alerts off", async () => {

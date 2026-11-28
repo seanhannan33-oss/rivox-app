@@ -1,21 +1,32 @@
 import * as Linking from "expo-linking";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { ComponentType } from "react";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorMessage } from "../api";
-import { Body, Button, ErrorText, Headline, Label, Screen } from "../components/ui";
+import { Body, Button, ErrorText, Headline, Label, Screen } from "./ui";
 import { LINKS } from "../config";
 import { useSession } from "../session";
 import { fonts, radius, themed } from "../theme";
 
 const PERKS = [
+  "Daily check-ins, streaks and ranks",
   "Training plan and protein tracking",
-  "App-only deals you won't see anywhere else",
+  "Points toward free tins and money off",
+  "Subscriber-only deals on top of the public ones",
   "First tins on every flavor drop",
 ];
 
-export default function Locked() {
+/** Wraps a tab so only subscribers get the real thing. Everyone else sees what they're missing. */
+export function membersOnly<P extends object>(Tab: ComponentType<P>) {
+  return function Gated(props: P) {
+    const { status } = useSession();
+    return status === "member" ? <Tab {...props} /> : <MembersOnly />;
+  };
+}
+
+export function MembersOnly() {
   const s = useS();
-  const { email, recheck, signOut } = useSession();
+  const { email, recheck, signOut, deleteAccount } = useSession();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -32,12 +43,31 @@ export default function Locked() {
     }
   }
 
+  function confirmDelete() {
+    Alert.alert("Delete your account?", "This removes everything the app holds for this email. It can't be undone.", [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteAccount(); // signs them out when it's done
+          } catch (err) {
+            setBusy(false);
+            Alert.alert("Couldn't delete", `${errorMessage(err)} Nothing was removed.`);
+          }
+        },
+      },
+    ]);
+  }
+
   return (
     <Screen>
       <Headline style={s.top}>NICE TRY.</Headline>
       <Headline style={s.pink}>MEMBERS ONLY.</Headline>
       <Body style={s.intro}>
-        This app is free with any active Rivox subscription. That email does not have one. Yet.
+        The shop is open to everyone. This part comes free with any active Rivox subscription. That email does not have one. Yet.
       </Body>
       {email ? <Text style={s.email}>{email}</Text> : null}
 
@@ -66,11 +96,15 @@ export default function Locked() {
         <ErrorText>{note}</ErrorText>
       </View>
 
-      <Pressable onPress={signOut} disabled={busy} accessibilityRole="button" style={s.linkRow}>
-        <Text style={s.footer}>
-          Ordered with a different email? <Text style={s.link}>Try again</Text>
-        </Text>
-      </Pressable>
+      <View style={s.linkRow}>
+        <Pressable onPress={signOut} disabled={busy} accessibilityRole="button" hitSlop={10}>
+          <Text style={s.link}>Sign out</Text>
+        </Pressable>
+        <Text style={s.footer}>·</Text>
+        <Pressable onPress={confirmDelete} disabled={busy} accessibilityRole="button" hitSlop={10}>
+          <Text style={s.link}>Delete my account</Text>
+        </Pressable>
+      </View>
 
       <Text style={s.fda}>
         *These statements have not been evaluated by the Food and Drug Administration. This product is not intended to
@@ -101,7 +135,7 @@ const useS = themed((colors) =>
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, marginRight: 12 },
   perkText: { fontFamily: fonts.medium, color: colors.text, fontSize: 15, flexShrink: 1 },
   again: { marginTop: 24 },
-  linkRow: { paddingVertical: 18, alignItems: "center" },
+  linkRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10, paddingVertical: 18 },
   link: { fontFamily: fonts.bold, color: colors.accent, fontSize: 14 },
   footer: { fontFamily: fonts.body, color: colors.muted, fontSize: 14 },
   fda: { fontFamily: fonts.body, color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 8 },

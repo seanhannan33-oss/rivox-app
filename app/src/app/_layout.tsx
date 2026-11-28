@@ -26,12 +26,10 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
   // deep-link past the door.
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Protected guard={status === "member"}>
+      {/* Anyone signed in gets the shop. The other tabs check for a subscription themselves. */}
+      <Stack.Protected guard={status === "member" || status === "locked"}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="orders" />
-      </Stack.Protected>
-      <Stack.Protected guard={status === "locked"}>
-        <Stack.Screen name="locked" />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" />

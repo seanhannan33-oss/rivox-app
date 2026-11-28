@@ -24,7 +24,7 @@ const TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$/;
 export const isPushToken = (value: unknown): value is string => typeof value === "string" && TOKEN.test(value);
 
 export const PUSH_LIMITS = { title: 50, body: 150 };
-const AUDIENCES: Audience[] = ["all", "no_curfew", "pouches"];
+const AUDIENCES: Audience[] = ["everyone", "all", "no_curfew", "pouches"];
 
 export type ParsedPush = { ok: true; message: PushMessage; audience: Audience } | { ok: false; error: string };
 
@@ -40,11 +40,7 @@ export function parsePush(input: unknown): ParsedPush {
   return { ok: true, message: { title, body, tab }, audience };
 }
 
-/** Only current members, and only the ones the message is meant for. */
-export function inAudience(access: Access | undefined, audience: Audience): boolean {
-  if (!access || !access.allowed) return false;
-  return audience === "all" || access.products.includes(audience);
-}
+export { inAudience } from "./drops.ts";
 
 type Fetch = typeof fetch;
 const CHUNK = 100; // Expo's limit per request

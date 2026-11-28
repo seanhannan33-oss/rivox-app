@@ -18,11 +18,14 @@ import { useDayLog } from "../../lib/useDayLog";
 import { useFuel } from "../../lib/useFuel";
 import { useRankLabel } from "../../components/Ranks";
 import { useSession } from "../../session";
+import { membersOnly } from "../../components/MembersOnly";
 import { fonts, onPhoto, radius, themed, useColors } from "../../theme";
 
 const QUICK = [10, 20, 30, 40];
 
-export default function Fuel() {
+export default membersOnly(Fuel);
+
+function Fuel() {
   const rankLabel = useRankLabel();
   const s = useS();
   const { email, token, access, signOut } = useSession();
