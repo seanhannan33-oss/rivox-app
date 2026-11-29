@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import { RankRow, RankUp, useRankLabel } from "../../components/Ranks";
 import { Rewards } from "../../components/Rewards";
@@ -18,6 +18,20 @@ import { errorMessage, type ProductDetail } from "../../api";
 import { useSession } from "../../session";
 import { membersOnly } from "../../components/MembersOnly";
 import { useRouter } from "expo-router";
+import {
+  DAILY_GUIDE_MG,
+  HOURS_BEFORE_BED,
+  SOURCES,
+  bump,
+  clockText,
+  lastCall,
+  line as caffeineLine,
+  minutesNow,
+  pastLastCall,
+  shiftBedtime,
+  totalMg,
+} from "../../lib/caffeine";
+import { useBedtime } from "../../lib/useBedtime";
 import { fonts, onPhoto, radius, themed } from "../../theme";
 
 const HABITS = [
@@ -26,7 +40,6 @@ const HABITS = [
   { id: "sun", label: "Sunlight before screens" },
 ] as const;
 
-const MG_PER_POUCH = 60;
 
 export default membersOnly(Today);
 
@@ -69,7 +82,15 @@ function Today() {
     );
   }
 
-  const pouches = entry.pouches ?? 0;
+  const mg = totalMg(entry);
+  const { bedtime, setBedtime } = useBedtime(email);
+  // Re-check the clock each minute so "past last call" flips on time.
+  const [minute, setMinute] = useState(() => minutesNow(new Date()));
+  useEffect(() => {
+    const t = setInterval(() => setMinute(minutesNow(new Date())), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const late = mg > 0 && pastLastCall(minute, bedtime);
   const streakLine = `${streak} day streak.`; // the rank row carries the countdown
   const crowdText = crowdLine(crowd, checkedIn(entry));
 
@@ -132,32 +153,67 @@ function Today() {
           <NextBox what="NEXT BOX" detail={noCurfew} today={today} line="You do nothing. We handle it. Try to keep up." />
         ) : null}
 
-        {hasPouches ? (
-          <View style={s.card}>
-            <Text style={s.cardTitle}>POUCH COUNT</Text>
-            <View style={s.countRow}>
-              <Text style={s.count}>
-                {pouches} {pouches === 1 ? "POUCH" : "POUCHES"}
-              </Text>
-              <Text style={s.mg}>{pouches * MG_PER_POUCH} mg caffeine</Text>
-            </View>
-            <Button
-              title="POUCH IN. LOG IT."
-              onPress={() => update((e) => ({ ...e, pouches: (e?.pouches ?? 0) + 1 }))}
-              disabled={!ready}
-            />
-            {pouches > 0 ? (
-              <Pressable
-                onPress={() => update((e) => ({ ...e, pouches: Math.max(0, (e?.pouches ?? 0) - 1) }))}
-                accessibilityRole="button"
-                style={s.minus}
-              >
-                <Text style={s.undo}>Logged one too many? Take one off</Text>
-              </Pressable>
-            ) : null}
-            <Text style={s.note}>{MG_PER_POUCH} mg caffeine a pouch. Count it with your coffee.</Text>
+        <View style={s.card}>
+          <Text style={s.cardTitle}>CAFFEINE TODAY</Text>
+          <View style={s.countRow}>
+            <Text style={s.count}>{mg} MG</Text>
+            <Text style={s.mg}>of {DAILY_GUIDE_MG}</Text>
           </View>
-        ) : null}
+          <View style={s.meter} accessibilityLabel={`${mg} of ${DAILY_GUIDE_MG} milligrams of caffeine today`}>
+            <View style={[s.meterFill, { width: `${Math.min(100, Math.round((mg / DAILY_GUIDE_MG) * 100))}%` }, mg > DAILY_GUIDE_MG && s.meterOver]} />
+          </View>
+          <Text style={[s.caffLine, (late || mg > DAILY_GUIDE_MG) && s.caffWarn]}>{caffeineLine(mg, late)}</Text>
+
+          <View style={s.sources}>
+            {SOURCES.map((src) => {
+              const n = entry[src.key] ?? 0;
+              return (
+                <View key={src.key} style={s.source}>
+                  <Pressable
+                    onPress={() => update((e) => bump(e, src.key, 1))}
+                    disabled={!ready}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Log one ${src.name.toLowerCase()}, ${src.mg} milligrams`}
+                    style={({ pressed }) => [s.sourceBtn, src.ours && s.sourceOurs, pressed && s.pressedSmall]}
+                  >
+                    <Text style={[s.sourceName, src.ours && s.sourceNameOurs]}>+ {src.name.toUpperCase()}</Text>
+                    <Text style={[s.sourceMg, src.ours && s.sourceNameOurs]}>{src.mg} mg</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => update((e) => bump(e, src.key, -1))}
+                    disabled={n === 0}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Take one ${src.name.toLowerCase()} off. ${n} logged.`}
+                    hitSlop={6}
+                    style={s.sourceCount}
+                  >
+                    <Text style={[s.sourceN, n === 0 && s.sourceNOff]}>{n === 0 ? "0" : `${n}  −`}</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={s.bedRow}>
+            <View style={s.bedText}>
+              <Text style={s.lastCall}>LAST CALL {clockText(lastCall(bedtime))}</Text>
+              <Text style={s.undo}>
+                {HOURS_BEFORE_BED} hours before bed at {clockText(bedtime)}
+              </Text>
+            </View>
+            <Pressable onPress={() => setBedtime(shiftBedtime(bedtime, -30))} accessibilityRole="button" accessibilityLabel="Bedtime half an hour earlier" hitSlop={6} style={s.bedBtn}>
+              <Text style={s.bedBtnText}>−</Text>
+            </Pressable>
+            <Pressable onPress={() => setBedtime(shiftBedtime(bedtime, 30))} accessibilityRole="button" accessibilityLabel="Bedtime half an hour later" hitSlop={6} style={s.bedBtn}>
+              <Text style={s.bedBtnText}>+</Text>
+            </Pressable>
+          </View>
+          <Text style={s.caffFine}>
+            {DAILY_GUIDE_MG} mg a day is the amount the FDA cites as not generally associated with negative effects for most
+            adults. Coffee is counted at about 95 mg a cup. Sensitive to caffeine, pregnant, or on medication? Ask your
+            doctor what's right for you.
+          </Text>
+        </View>
         {hasPouches ? (
           <NextBox what="NEXT 5 TINS" detail={pouchSub} today={today} line="Already handled. Try not to run out first." />
         ) : null}
@@ -374,6 +430,35 @@ const useS = themed((colors) =>
   labsTitle: { fontFamily: fonts.headline, color: colors.text, fontSize: 20 },
   labsSub: { fontFamily: fonts.body, color: colors.secondary, fontSize: 13, marginTop: 2 },
   labsArrow: { fontFamily: fonts.headline, color: colors.accent, fontSize: 28, marginLeft: 10 },
+  meter: { height: 10, borderRadius: 5, backgroundColor: colors.bg, overflow: "hidden", marginTop: 4 },
+  meterFill: { height: 10, borderRadius: 5, backgroundColor: colors.yellow },
+  meterOver: { backgroundColor: colors.pink },
+  caffLine: { fontFamily: fonts.bold, color: colors.text, fontSize: 14, marginTop: 8 },
+  caffWarn: { color: colors.alert },
+  sources: { flexDirection: "row", gap: 8, marginTop: 14 },
+  source: { flex: 1 },
+  sourceBtn: {
+    minHeight: 60,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.sm,
+    borderWidth: 2,
+    borderColor: colors.outline,
+  },
+  sourceOurs: { backgroundColor: colors.yellow },
+  pressedSmall: { transform: [{ scale: 0.96 }] },
+  sourceName: { fontFamily: fonts.headline, color: colors.accent, fontSize: 15 },
+  sourceNameOurs: { color: colors.ink },
+  sourceMg: { fontFamily: fonts.bold, color: colors.muted, fontSize: 11, marginTop: 1 },
+  sourceCount: { minHeight: 36, alignItems: "center", justifyContent: "center" },
+  sourceN: { fontFamily: fonts.headline, color: colors.text, fontSize: 16 },
+  sourceNOff: { color: colors.muted },
+  bedRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  bedText: { flex: 1 },
+  lastCall: { fontFamily: fonts.headline, color: colors.text, fontSize: 18 },
+  bedBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  bedBtnText: { fontFamily: fonts.headline, color: colors.text, fontSize: 22, lineHeight: 26 },
+  caffFine: { fontFamily: fonts.body, color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 12 },
   accountRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   accountLink: { fontFamily: fonts.bold, color: colors.muted, fontSize: 13, textDecorationLine: "underline" },
   signOutText: { fontFamily: fonts.body, color: colors.muted, fontSize: 13 },

@@ -3,6 +3,10 @@
 export interface DayEntry {
   caps?: boolean;
   pouches?: number;
+  /** Pieces of Energy + Focus Gum. */
+  gum?: number;
+  /** Cups of coffee, so the caffeine total is honest. */
+  coffee?: number;
   habits?: string[];
   /** When this day was last changed, ms since epoch. Used to merge with the server. */
   t?: number;
@@ -29,9 +33,9 @@ export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round((Date.UTC(y2!, m2! - 1, d2!) - Date.UTC(y1!, m1! - 1, d1!)) / 86_400_000);
 }
 
-/** A day counts once the main thing got done: caps taken, or at least one pouch logged. */
+/** A day counts once the main thing got done: caps taken, or at least one pouch or piece of gum logged. Coffee alone doesn't. */
 export function checkedIn(e: DayEntry | undefined): boolean {
-  return Boolean(e && (e.caps || (e.pouches ?? 0) > 0));
+  return Boolean(e && (e.caps || (e.pouches ?? 0) > 0 || (e.gum ?? 0) > 0));
 }
 
 const nextDay = (key: string) => addDays(key, 1);
