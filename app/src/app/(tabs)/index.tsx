@@ -210,7 +210,7 @@ function Today() {
           </View>
           <Text style={s.caffFine}>
             {DAILY_GUIDE_MG} mg a day is the amount the FDA cites as not generally associated with negative effects for most
-            adults. Coffee is counted at about 95 mg a cup. Sensitive to caffeine, pregnant, or on medication? Ask your
+            adults. Coffee is counted at about 95 mg a cup and an energy drink at 200 mg. Check the can if yours is different. Sensitive to caffeine, pregnant, or on medication? Ask your
             doctor what's right for you.
           </Text>
         </View>
@@ -435,10 +435,10 @@ const useS = themed((colors) =>
   meterOver: { backgroundColor: colors.pink },
   caffLine: { fontFamily: fonts.bold, color: colors.text, fontSize: 14, marginTop: 8 },
   caffWarn: { color: colors.alert },
-  sources: { flexDirection: "row", gap: 8, marginTop: 14 },
-  source: { flex: 1 },
+  sources: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 4, marginTop: 14 },
+  source: { width: "48.5%" },
   sourceBtn: {
-    minHeight: 60,
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.sm,

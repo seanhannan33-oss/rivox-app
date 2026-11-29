@@ -7,6 +7,8 @@ test("the day's caffeine adds up across pouches, gum and coffee", () => {
   assert.equal(totalMg({ pouches: 2, gum: 1, coffee: 1 }), 255);
   assert.equal(breakdown({ pouches: 2, gum: 1, coffee: 3 }), "2 pouches, 1 gum, 3 coffees");
   assert.equal(breakdown({}), "");
+  assert.equal(totalMg({ energy: 1, pouches: 1 }), 260);
+  assert.equal(breakdown({ energy: 2 }), "2 energy drinks");
   assert.deepEqual(bump({ caps: true }, "gum", 1), { caps: true, gum: 1 });
   assert.deepEqual(bump({ gum: 0 }, "gum", -1), { gum: 0 });
 });

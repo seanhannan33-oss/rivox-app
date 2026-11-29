@@ -1,11 +1,12 @@
 // Caffeine for the day and when to stop. Pure logic.
 import type { DayEntry } from "./days";
 
-/** What's on each product's label, and a typical figure for coffee. */
+/** What's on each product's label, a typical figure for coffee, and 200 mg as the baseline for an energy drink. */
 export const SOURCES = [
   { key: "pouches", name: "Pouch", plural: "pouches", mg: 60, ours: true },
   { key: "gum", name: "Gum", plural: "pieces of gum", mg: 40, ours: true },
   { key: "coffee", name: "Coffee", plural: "coffees", mg: 95, ours: false },
+  { key: "energy", name: "Energy drink", plural: "energy drinks", mg: 200, ours: false },
 ] as const;
 export type SourceKey = (typeof SOURCES)[number]["key"];
 

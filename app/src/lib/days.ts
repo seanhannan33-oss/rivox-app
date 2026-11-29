@@ -7,6 +7,8 @@ export interface DayEntry {
   gum?: number;
   /** Cups of coffee, so the caffeine total is honest. */
   coffee?: number;
+  /** Energy drinks. */
+  energy?: number;
   habits?: string[];
   /** When this day was last changed, ms since epoch. Used to merge with the server. */
   t?: number;
