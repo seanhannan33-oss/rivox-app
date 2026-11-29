@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, ImageBackground, Pressable, StyleSheet, Text, View, TextInput } from "react-native";
 import { RankRow, RankUp, useRankLabel } from "../../components/Ranks";
 import { Rewards } from "../../components/Rewards";
 import { AppearancePicker, Body, Button, Label, Screen } from "../../components/ui";
@@ -21,8 +21,10 @@ import { useRouter } from "expo-router";
 import {
   DAILY_GUIDE_MG,
   HOURS_BEFORE_BED,
+  DRINK_STEP,
   SOURCES,
   bump,
+  mgOf,
   clockText,
   lastCall,
   line as caffeineLine,
@@ -82,8 +84,9 @@ function Today() {
     );
   }
 
-  const mg = totalMg(entry);
-  const { bedtime, setBedtime } = useBedtime(email);
+  const { bedtime, drinks, setBedtime, setDrinkMg } = useBedtime(email);
+  const mg = totalMg(entry, drinks);
+  const [editingDrinks, setEditingDrinks] = useState(false);
   // Re-check the clock each minute so "past last call" flips on time.
   const [minute, setMinute] = useState(() => minutesNow(new Date()));
   useEffect(() => {
@@ -173,11 +176,11 @@ function Today() {
                     onPress={() => update((e) => bump(e, src.key, 1))}
                     disabled={!ready}
                     accessibilityRole="button"
-                    accessibilityLabel={`Log one ${src.name.toLowerCase()}, ${src.mg} milligrams`}
+                    accessibilityLabel={`Log one ${src.name.toLowerCase()}, ${mgOf(src.key, drinks)} milligrams`}
                     style={({ pressed }) => [s.sourceBtn, src.ours && s.sourceOurs, pressed && s.pressedSmall]}
                   >
                     <Text style={[s.sourceName, src.ours && s.sourceNameOurs]}>+ {src.name.toUpperCase()}</Text>
-                    <Text style={[s.sourceMg, src.ours && s.sourceNameOurs]}>{src.mg} mg</Text>
+                    <Text style={[s.sourceMg, src.ours && s.sourceNameOurs]}>{mgOf(src.key, drinks)} mg</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => update((e) => bump(e, src.key, -1))}
@@ -193,6 +196,47 @@ function Today() {
               );
             })}
           </View>
+
+          {editingDrinks ? (
+            <View style={s.drinks}>
+              {(["coffee", "energy"] as const).map((d) => (
+                <View key={d} style={s.drinkRow}>
+                  <Text style={s.drinkName}>{d === "coffee" ? "My coffee" : "My energy drink"}</Text>
+                  <Pressable
+                    onPress={() => setDrinkMg(d, drinks[d] - DRINK_STEP)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${DRINK_STEP} milligrams less`}
+                    hitSlop={6}
+                    style={s.bedBtn}
+                  >
+                    <Text style={s.bedBtnText}>−</Text>
+                  </Pressable>
+                  <DrinkInput
+                    value={drinks[d]}
+                    label={`Milligrams of caffeine in ${d === "coffee" ? "your coffee" : "your energy drink"}`}
+                    onSet={(n) => setDrinkMg(d, n)}
+                  />
+                  <Text style={s.drinkUnit}>mg</Text>
+                  <Pressable
+                    onPress={() => setDrinkMg(d, drinks[d] + DRINK_STEP)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${DRINK_STEP} milligrams more`}
+                    hitSlop={6}
+                    style={s.bedBtn}
+                  >
+                    <Text style={s.bedBtnText}>+</Text>
+                  </Pressable>
+                </View>
+              ))}
+              <Pressable onPress={() => setEditingDrinks(false)} accessibilityRole="button" style={s.drinkDone}>
+                <Text style={s.drinkLink}>Done</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => setEditingDrinks(true)} accessibilityRole="button" style={s.drinkDone}>
+              <Text style={s.drinkLink}>Different coffee or can? Set your own mg</Text>
+            </Pressable>
+          )}
 
           <View style={s.bedRow}>
             <View style={s.bedText}>
@@ -210,7 +254,7 @@ function Today() {
           </View>
           <Text style={s.caffFine}>
             {DAILY_GUIDE_MG} mg a day is the amount the FDA cites as not generally associated with negative effects for most
-            adults. Coffee is counted at about 95 mg a cup and an energy drink at 200 mg. Check the can if yours is different. Sensitive to caffeine, pregnant, or on medication? Ask your
+            adults. Coffee starts at about 95 mg a cup and an energy drink at 200 mg. Set your own if yours is different. Sensitive to caffeine, pregnant, or on medication? Ask your
             doctor what's right for you.
           </Text>
         </View>
@@ -319,6 +363,31 @@ function Dose({ amount, what }: { amount: string; what: string }) {
       <Text style={s.doseAmount}>{amount}</Text>
       <Text style={s.doseWhat}>{what}</Text>
     </View>
+  );
+}
+
+/** A number box that saves when they leave it or hit done, and follows the plus and minus buttons. */
+function DrinkInput({ value, label, onSet }: { value: number; label: string; onSet: (n: number) => void }) {
+  const s = useS();
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const save = () => {
+    const n = Number(text);
+    if (text.trim() !== "" && Number.isFinite(n)) onSet(n);
+    else setText(String(value));
+  };
+  return (
+    <TextInput
+      style={s.drinkInput}
+      value={text}
+      onChangeText={(t) => setText(t.replace(/[^0-9]/g, "").slice(0, 3))}
+      onBlur={save}
+      onSubmitEditing={save}
+      keyboardType="number-pad"
+      returnKeyType="done"
+      selectTextOnFocus
+      accessibilityLabel={label}
+    />
   );
 }
 
@@ -453,6 +522,24 @@ const useS = themed((colors) =>
   sourceCount: { minHeight: 36, alignItems: "center", justifyContent: "center" },
   sourceN: { fontFamily: fonts.headline, color: colors.text, fontSize: 16 },
   sourceNOff: { color: colors.muted },
+  drinks: { marginTop: 4 },
+  drinkRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+  drinkName: { flex: 1, fontFamily: fonts.medium, color: colors.text, fontSize: 14 },
+  drinkInput: {
+    width: 64,
+    minHeight: 44,
+    textAlign: "center",
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    color: colors.text,
+    fontFamily: fonts.headline,
+    fontSize: 18,
+  },
+  drinkUnit: { fontFamily: fonts.bold, color: colors.muted, fontSize: 12, marginRight: 2 },
+  drinkDone: { alignItems: "center", paddingVertical: 10 },
+  drinkLink: { fontFamily: fonts.bold, color: colors.accent, fontSize: 13 },
   bedRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
   bedText: { flex: 1 },
   lastCall: { fontFamily: fonts.headline, color: colors.text, fontSize: 18 },

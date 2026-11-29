@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakdown, bump, clockText, lastCall, line, pastLastCall, shiftBedtime, totalMg } from "./caffeine.ts";
+import { breakdown, bump, clampDrinkMg, mgOf, clockText, lastCall, line, pastLastCall, shiftBedtime, totalMg } from "./caffeine.ts";
 
 test("the day's caffeine adds up across pouches, gum and coffee", () => {
   assert.equal(totalMg(undefined), 0);
@@ -40,4 +40,15 @@ test("the line under the number fits the situation", () => {
   assert.match(line(120, true), /Past last call/);
   assert.match(line(360, false), /Nearly/);
   assert.match(line(460, true), /Over 400/);
+});
+
+test("coffee and energy drinks use their own numbers when set, pouches and gum never change", () => {
+  const mine = { coffee: 150, energy: 300 };
+  assert.equal(totalMg({ pouches: 1, gum: 1, coffee: 1, energy: 1 }, mine), 550);
+  assert.equal(mgOf("pouches", mine), 60);
+  assert.equal(mgOf("energy", mine), 300);
+  assert.equal(mgOf("coffee"), 95);
+  assert.equal(clampDrinkMg(163), 165);
+  assert.equal(clampDrinkMg(2), 10);
+  assert.equal(clampDrinkMg(9000), 500);
 });

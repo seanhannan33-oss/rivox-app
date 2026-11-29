@@ -18,8 +18,24 @@ export const DEFAULT_BEDTIME = 22 * 60 + 30;
 
 const count = (e: DayEntry | undefined, key: SourceKey) => Math.max(0, e?.[key] ?? 0);
 
-export function totalMg(e: DayEntry | undefined): number {
-  return SOURCES.reduce((sum, s) => sum + count(e, s.key) * s.mg, 0);
+/** Their own numbers for coffee and energy drinks, since a cold brew isn't a diner coffee. Pouches and gum are fixed by the label. */
+export interface DrinkMg {
+  coffee: number;
+  energy: number;
+}
+export const DEFAULT_DRINK_MG: DrinkMg = { coffee: 95, energy: 200 };
+export const DRINK_STEP = 5;
+
+export const clampDrinkMg = (n: number) => (Number.isFinite(n) ? Math.max(10, Math.min(500, Math.round(n / DRINK_STEP) * DRINK_STEP)) : 0);
+
+/** Milligrams for one of a source, using their own number where they've set one. */
+export function mgOf(key: SourceKey, drinks: DrinkMg = DEFAULT_DRINK_MG): number {
+  if (key === "coffee" || key === "energy") return drinks[key];
+  return SOURCES.find((s) => s.key === key)!.mg;
+}
+
+export function totalMg(e: DayEntry | undefined, drinks: DrinkMg = DEFAULT_DRINK_MG): number {
+  return SOURCES.reduce((sum, s) => sum + count(e, s.key) * mgOf(s.key, drinks), 0);
 }
 
 export function bump(e: DayEntry | undefined, key: SourceKey, by: 1 | -1): DayEntry {
