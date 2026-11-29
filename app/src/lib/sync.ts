@@ -1,6 +1,7 @@
 // Merging what's on the phone with what's on the server. Pure logic.
 // Every record carries `t`, the time it was last changed, and the newer one wins.
 import type { DayEntry, DayLog } from "./days";
+import type { LiftLog, LiftSession, SetLog } from "./lifts";
 import type { SessionLog, TrainLog } from "./train";
 
 export interface DaysDoc {
@@ -64,6 +65,38 @@ export function readTrain(value: unknown): TrainLog | null {
     if (typeof v.doneOn === "string" && DAY_KEY.test(v.doneOn)) s.doneOn = v.doneOn;
     if (typeof v.t === "number" && Number.isFinite(v.t)) s.t = v.t;
     out[k] = s;
+  }
+  return out;
+}
+
+export function mergeLifts(local: LiftLog, remote: LiftLog): LiftLog {
+  return mergeRecords<LiftSession>(local, remote);
+}
+
+const EXERCISE_ID = /^[a-z0-9-]{1,40}$/;
+
+/** Reads a lift log from storage or the server. Anything malformed is dropped, not trusted. */
+export function readLifts(value: unknown): LiftLog | null {
+  if (!isObject(value)) return null;
+  const out: LiftLog = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (!TRAIN_KEY.test(k) || !isObject(v) || !isObject(v.ex)) continue;
+    const ex: Record<string, SetLog[]> = {};
+    for (const [id, sets] of Object.entries(v.ex)) {
+      if (!EXERCISE_ID.test(id) || !Array.isArray(sets)) continue;
+      ex[id] = sets
+        .slice(0, 10)
+        .filter(isObject)
+        .filter((s) => typeof s.r === "number" && Number.isFinite(s.r))
+        .map((s) => {
+          const set: SetLog = { r: Math.max(0, Math.min(200, Math.round(s.r as number))) };
+          if (typeof s.w === "number" && Number.isFinite(s.w)) set.w = Math.max(0, Math.min(1500, Math.round(s.w * 2) / 2));
+          return set;
+        });
+    }
+    const session: LiftSession = { ex };
+    if (typeof v.t === "number" && Number.isFinite(v.t)) session.t = v.t;
+    out[k] = session;
   }
   return out;
 }

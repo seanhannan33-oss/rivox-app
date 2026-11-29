@@ -95,7 +95,7 @@ export function estimateMeal(token: string, imageBase64: string): Promise<{ esti
   });
 }
 
-export type SyncPart = "days" | "train";
+export type SyncPart = "days" | "train" | "lifts";
 
 export function getSync(token: string, part: SyncPart): Promise<{ data: unknown }> {
   return call(`/sync/${part}`, { headers: { authorization: `Bearer ${token}` } });

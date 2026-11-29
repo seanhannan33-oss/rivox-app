@@ -155,7 +155,7 @@ export function createApp(deps: Deps) {
   });
 
   const rules = config.points;
-  const SYNC_PARTS = ["days", "train"];
+  const SYNC_PARTS = ["days", "train", "lifts"];
   const MAX_SYNC_BYTES = 300_000;
   const sessionEmail = (c: { req: { header(name: string): string | undefined } }) => {
     const header = c.req.header("Authorization") ?? "";
