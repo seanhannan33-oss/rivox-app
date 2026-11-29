@@ -14,7 +14,7 @@ import {
   toggleHabit,
 } from "../../lib/days";
 import { useDayLog } from "../../lib/useDayLog";
-import { errorMessage, type ProductDetail } from "../../api";
+import { errorMessage, fetchLinks, type ProductDetail } from "../../api";
 import { useSession } from "../../session";
 import { membersOnly } from "../../components/MembersOnly";
 import { useRouter } from "expo-router";
@@ -36,7 +36,11 @@ import {
   totalMg,
 } from "../../lib/caffeine";
 import { useBedtime } from "../../lib/useBedtime";
-import { fonts, onPhoto, radius, themed } from "../../theme";
+import { HealthCard } from "../../components/HealthCard";
+import { eraseAmounts, writeAmounts } from "../../lib/health";
+import { caffeineKey } from "../../lib/healthPlan";
+import { openStore } from "../../components/Shelf";
+import { fonts, onPhoto, radius, themed, useColors } from "../../theme";
 
 const HABITS = [
   { id: "sleep", label: "Slept 7 hours" },
@@ -50,7 +54,7 @@ export default membersOnly(Today);
 function Today() {
   const s = useS();
   const router = useRouter();
-  const { email, access, signOut, deleteAccount } = useSession();
+  const { email, token, access, signOut, deleteAccount } = useSession();
   const { ready, entry, streak, savesNote, crowd, today, firstDay, update } = useDayLog();
   const rankLabel = useRankLabel();
   const products = access?.products ?? [];
@@ -89,6 +93,20 @@ function Today() {
   const { bedtime, drinks, setBedtime, setDrinkMg } = useBedtime(email);
   const mg = totalMg(entry);
   const [editingDrinks, setEditingDrinks] = useState(false);
+  // Where to manage the subscription, if the server has been given the link.
+  const [portal, setPortal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    fetchLinks(token)
+      .then((l) => {
+        if (alive) setPortal(l.portal);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [token]);
   // Re-check the clock each minute so "past last call" flips on time.
   const [minute, setMinute] = useState(() => minutesNow(new Date()));
   useEffect(() => {
@@ -155,7 +173,7 @@ function Today() {
           </View>
         ) : null}
         {hasNoCurfew ? (
-          <NextBox what="NEXT BOX" detail={noCurfew} today={today} line="You do nothing. We handle it. Try to keep up." />
+          <NextBox what="NEXT BOX" detail={noCurfew} today={today} line="You do nothing. We handle it. Try to keep up." portal={portal} />
         ) : null}
 
         <View style={s.card}>
@@ -176,7 +194,10 @@ function Today() {
               return (
                 <View key={src.key} style={s.source}>
                   <Pressable
-                    onPress={() => update((e) => bump(e, src.key, 1, drinks))}
+                    onPress={() => {
+                      void writeAmounts(email, caffeineKey(today, src.key, n + 1), { caffeine: mgOf(src.key, drinks) });
+                      update((e) => bump(e, src.key, 1, drinks));
+                    }}
                     disabled={!ready}
                     accessibilityRole="button"
                     accessibilityLabel={`Log one ${src.name.toLowerCase()}, ${mgOf(src.key, drinks)} milligrams`}
@@ -186,7 +207,10 @@ function Today() {
                     <Text style={[s.sourceMg, src.ours && s.sourceNameOurs]}>{mgOf(src.key, drinks)} mg</Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => update((e) => bump(e, src.key, -1))}
+                    onPress={() => {
+                      void eraseAmounts(email, caffeineKey(today, src.key, n));
+                      update((e) => bump(e, src.key, -1));
+                    }}
                     disabled={n === 0}
                     accessibilityRole="button"
                     accessibilityLabel={`Take one ${src.name.toLowerCase()} off. ${n} logged.`}
@@ -263,7 +287,7 @@ function Today() {
           </Text>
         </View>
         {hasPouches ? (
-          <NextBox what="NEXT 5 TINS" detail={pouchSub} today={today} line="Already handled. Try not to run out first." />
+          <NextBox what="NEXT 5 TINS" detail={pouchSub} today={today} line="Already handled. Try not to run out first." portal={portal} />
         ) : null}
 
         <Rewards />
@@ -286,6 +310,8 @@ function Today() {
             </Pressable>
           );
         })}
+
+        <HealthCard email={email} />
 
         <Label style={s.section}>YOUR BLOODWORK</Label>
         <Pressable
@@ -333,19 +359,28 @@ function NextBox({
   detail,
   today,
   line,
+  portal,
 }: {
   what: string;
   detail: ProductDetail | undefined;
   today: string;
   line: string;
+  portal: string | null;
 }) {
   const s = useS();
+  const colors = useColors();
+  const manage = portal ? (
+    <Pressable onPress={() => void openStore(portal, colors)} accessibilityRole="link" hitSlop={8} style={s.manage}>
+      <Text style={s.manageText}>Skip, delay or swap ›</Text>
+    </Pressable>
+  ) : null;
   if (!detail) return null;
   if (detail.paused) {
     return (
       <View style={s.nextBox}>
         <Text style={s.nextTitle}>{what} ON HOLD</Text>
         <Text style={s.nextLine}>You paused it. It will be here when you're done hiding.</Text>
+        {manage}
       </View>
     );
   }
@@ -356,6 +391,7 @@ function NextBox({
         {what} BILLS {inDays(daysUntil(detail.nextBillingAt, today))}
       </Text>
       <Text style={s.nextLine}>{line}</Text>
+      {manage}
     </View>
   );
 }
@@ -551,6 +587,8 @@ const useS = themed((colors) =>
   bedBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   bedBtnText: { fontFamily: fonts.headline, color: colors.text, fontSize: 22, lineHeight: 26 },
   caffFine: { fontFamily: fonts.body, color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 12 },
+  manage: { alignSelf: "flex-start", paddingTop: 8 },
+  manageText: { fontFamily: fonts.bold, color: colors.accent, fontSize: 13 },
   accountRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   accountLink: { fontFamily: fonts.bold, color: colors.muted, fontSize: 13, textDecorationLine: "underline" },
   signOutText: { fontFamily: fonts.body, color: colors.muted, fontSize: 13 },

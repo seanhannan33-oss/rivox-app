@@ -104,6 +104,7 @@ export function readLifts(value: unknown): LiftLog | null {
     }
     const session: LiftSession = { ex };
     if (typeof v.t === "number" && Number.isFinite(v.t)) session.t = v.t;
+    if (typeof v.s === "number" && Number.isFinite(v.s) && v.s > 0) session.s = v.s;
     out[k] = session;
   }
   return out;

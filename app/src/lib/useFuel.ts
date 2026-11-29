@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDays } from "./days";
+import { eraseAmounts, writeAmounts } from "./health";
+import { amountsOfFood } from "./healthPlan";
 import { MAX_MEALS, mealFrom, pruneFuel, recentItems, type FuelDays, type FuelItem, type Profile, type SavedMeal } from "./fuel";
 
 interface Saved {
@@ -64,9 +66,11 @@ export function useFuel(email: string | null, today: string) {
       change((p) => {
         const at = Date.now();
         const fresh = items.map((item, i) => ({ ...item, id: newId(at + i), at: at + i }));
+        // Mirror to Apple Health when they've connected it. Does nothing otherwise.
+        for (const e of fresh) void writeAmounts(email, `fuel:${e.id}`, amountsOfFood(e), new Date(e.at));
         return { ...p, days: { ...p.days, [today]: [...(p.days[today] ?? []), ...fresh] } };
       }),
-    [change, today],
+    [change, today, email],
   );
   const add = useCallback((item: FuelItem) => addMany([item]), [addMany]);
 
@@ -81,9 +85,11 @@ export function useFuel(email: string | null, today: string) {
   const removeMeal = useCallback((id: string) => change((p) => ({ ...p, meals: p.meals.filter((m) => m.id !== id) })), [change]);
 
   const remove = useCallback(
-    (id: string) =>
-      change((p) => ({ ...p, days: { ...p.days, [today]: (p.days[today] ?? []).filter((e) => e.id !== id) } })),
-    [change, today],
+    (id: string) => {
+      void eraseAmounts(email, `fuel:${id}`);
+      change((p) => ({ ...p, days: { ...p.days, [today]: (p.days[today] ?? []).filter((e) => e.id !== id) } }));
+    },
+    [change, today, email],
   );
 
   const recent = useMemo(() => (saved ? recentItems(saved.days) : []), [saved]);

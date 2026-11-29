@@ -39,6 +39,7 @@ import {
   type DayState,
 } from "../../lib/train";
 import { useDayLog } from "../../lib/useDayLog";
+import { writeWorkout } from "../../lib/health";
 import { useLifts } from "../../lib/useLifts";
 import { useTrainLog } from "../../lib/useTrainLog";
 import { useRankLabel } from "../../components/Ranks";
@@ -58,7 +59,7 @@ export default membersOnly(Train);
 function Train() {
   const rankLabel = useRankLabel();
   const s = useS();
-  const { access } = useSession();
+  const { access, email } = useSession();
   const { today, firstDay } = useDayLog();
   const { ready: logReady, log, update } = useTrainLog(today);
   const { ready: liftsReady, lifts, update: updateLifts, prefs, setPrefs } = useLifts(today);
@@ -105,6 +106,7 @@ function Train() {
     if (workoutDone(workout, next)) {
       // Every set of every move is in: the day is done.
       update(key, () => ({ sets: SETS, reps: workout[0]!.reps, doneOn: today }));
+      if (place) void writeWorkout(email, place, new Date(next.s ?? Date.now()), new Date());
       setRestEnds(null);
     } else {
       setNowMs(Date.now());

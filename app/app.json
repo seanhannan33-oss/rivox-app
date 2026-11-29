@@ -55,6 +55,14 @@
           "cameraPermission": "Rivox uses the camera to scan food barcodes and photograph meals for your protein log.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Rivox reads your weight, steps and workouts from Health to set your protein target and show your day. It stays on your phone.",
+          "NSHealthUpdateUsageDescription": "Rivox saves the protein, calories, caffeine and workouts you log to Health.",
+          "background": false
+        }
       ]
     ],
     "experiments": {

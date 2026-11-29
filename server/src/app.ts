@@ -12,7 +12,7 @@ import {
 } from "./codes.ts";
 import { ADMIN_PAGE } from "./admin-page.ts";
 import type { Config } from "./config.ts";
-import { dropsFor, isLive, parseDrop } from "./drops.ts";
+import { dropsFor, isLive, parseDrop, linkAllowed } from "./drops.ts";
 import type { EmailSender } from "./email.ts";
 import type { LoopClient } from "./loop.ts";
 import { createSession, readSession } from "./session.ts";
@@ -326,6 +326,15 @@ export function createApp(deps: Deps) {
     if (!address) return c.json({ error: "unauthorized" }, 401);
     await store.deleteMemberData(address);
     return c.json({ ok: true });
+  });
+
+  // Where a subscriber manages their subscription. Only handed out if it points at our own store.
+  app.get("/links", async (c) => {
+    const address = sessionEmail(c);
+    if (!address) return c.json({ error: "unauthorized" }, 401);
+    const hosts = [...config.linkHosts, config.shopify.storeDomain.toLowerCase()].filter(Boolean);
+    const portal = config.portalUrl && linkAllowed(config.portalUrl, hosts) ? config.portalUrl : null;
+    return c.json({ portal });
   });
 
   // Live drops for whoever is signed in.

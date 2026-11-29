@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Image, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, errorMessage, estimateMeal, type MealEstimate } from "../../api";
 import { Body, Button, ErrorText, Label, Screen } from "../../components/ui";
@@ -22,6 +22,8 @@ import { useFuel } from "../../lib/useFuel";
 import { useRankLabel } from "../../components/Ranks";
 import { useSession } from "../../session";
 import { membersOnly } from "../../components/MembersOnly";
+import { readWeightLb } from "../../lib/health";
+import { lbToKg } from "../../lib/healthPlan";
 import { fonts, onPhoto, radius, themed, useColors } from "../../theme";
 
 const QUICK = [10, 20, 30, 40];
@@ -353,6 +355,21 @@ function WeightCard({
   const [text, setText] = useState(initial ? String(initial.weight) : "");
   const [unit, setUnit] = useState<Unit>(initial?.unit ?? "lb");
   const [error, setError] = useState<string | null>(null);
+  // If they've connected Apple Health, offer the weight that's already there. It's read on the phone and stays here.
+  const { email } = useSession();
+  const [fromHealth, setFromHealth] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    readWeightLb(email)
+      .then((lb) => {
+        if (alive && lb !== null && weightOk(lb, "lb")) setFromHealth(lb);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [email]);
+
   const weight = Number(text.replace(",", "."));
   const valid = text.trim() !== "" && weightOk(weight, unit);
 
@@ -388,6 +405,20 @@ function WeightCard({
           ))}
         </View>
       </View>
+      {fromHealth !== null ? (
+        <Pressable
+          onPress={() => {
+            setText(String(unit === "kg" ? lbToKg(fromHealth) : Math.round(fromHealth)));
+            setError(null);
+          }}
+          accessibilityRole="button"
+          style={s.linkRow}
+        >
+          <Text style={s.link}>
+            Use {unit === "kg" ? `${lbToKg(fromHealth)} kg` : `${Math.round(fromHealth)} lb`} from Apple Health
+          </Text>
+        </Pressable>
+      ) : null}
       {valid ? <Text style={s.preview}>Your number: {targetFor(weight, unit)} g of protein a day.</Text> : null}
       <ErrorText>{error}</ErrorText>
       <View style={s.gap}>

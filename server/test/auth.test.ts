@@ -34,6 +34,7 @@ const config: Config = {
   visionModel: "test-model",
   photoDailyLimit: 2,
   usdaApiKey: "",
+  portalUrl: "https://rivoxlabs.com/a/loop_subscriptions/login",
   foodDailyLimit: 3,
   trustedProxyHops: 1,
   codeDailyLimit: 4,
@@ -877,4 +878,11 @@ test("food search and barcode lookup: subscribers only, capped per day", async (
   assert.equal((await app.request("/fuel/barcode/012345678905", { headers: member })).status, 200);
   assert.equal((await app.request("/fuel/barcode/999999999999", { headers: member })).status, 404);
   assert.equal((await app.request("/fuel/foods?q=rice", { headers: member })).status, 429); // fourth lookup today, limit is 3
+});
+
+test("the subscription portal link is only handed to someone signed in", async () => {
+  const { app, signIn } = setup({ "a@example.com": [active("111")] });
+  assert.equal((await app.request("/links")).status, 401);
+  const res = await app.request("/links", { headers: { Authorization: `Bearer ${(await signIn("a@example.com")).body.token}` } });
+  assert.deepEqual(await res.json(), { portal: "https://rivoxlabs.com/a/loop_subscriptions/login" });
 });

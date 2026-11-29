@@ -216,6 +216,11 @@ export function fetchBarcode(token: string, code: string): Promise<{ food: Food 
   return call(`/fuel/barcode/${encodeURIComponent(code)}`, { headers: { authorization: `Bearer ${token}` } });
 }
 
+/** Links the server hands out, like where to manage a subscription. */
+export function fetchLinks(token: string): Promise<{ portal: string | null }> {
+  return call("/links", { headers: { authorization: `Bearer ${token}` } });
+}
+
 /** Deletes everything the server holds for this account. Their subscription is not affected. */
 export function deleteAccount(token: string): Promise<{ ok: true }> {
   return call("/me", { method: "DELETE", headers: { authorization: `Bearer ${token}` } });

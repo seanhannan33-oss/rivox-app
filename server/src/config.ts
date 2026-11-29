@@ -21,6 +21,8 @@ export interface Config {
   adminToken: string;
   /** Hosts a drop's button may link to. */
   linkHosts: string[];
+  /** Loop's subscription login page, where a member skips, delays, swaps or cancels. Empty hides the button. */
+  portalUrl: string;
   /** Key for the meal photo feature. Empty means photos are switched off. */
   anthropicApiKey: string;
   visionModel: string;
@@ -78,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: env.DATABASE_URL ?? "",
     adminToken: adminToken(env.ADMIN_TOKEN),
     linkHosts: list(env.DROP_LINK_HOSTS ?? "rivoxlabs.com").map((h) => h.toLowerCase()),
+    portalUrl: (env.SUBSCRIPTION_PORTAL_URL ?? "").trim(),
     anthropicApiKey: (env.ANTHROPIC_API_KEY ?? "").trim(),
     visionModel: (env.VISION_MODEL ?? "claude-haiku-5-5").trim(),
     photoDailyLimit: Math.max(1, Number(env.PHOTO_DAILY_LIMIT ?? 12) || 12),

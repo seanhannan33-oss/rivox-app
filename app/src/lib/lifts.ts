@@ -124,6 +124,8 @@ export interface SetLog {
 export interface LiftSession {
   /** Sets logged per exercise ID. */
   ex: Record<string, SetLog[]>;
+  /** When the first set went in, ms since epoch. Lets a finished session be saved to Apple Health with its real length. */
+  s?: number;
   /** When this was last changed, ms since epoch. Used to merge with the server. */
   t?: number;
 }
@@ -142,12 +144,12 @@ export function addSet(prev: LiftSession | undefined, e: Exercise, set: SetLog):
   const have = setsDone(prev, e.id);
   if (have.length >= e.sets) return prev ?? { ex: {} };
   const clean: SetLog = e.weighted ? { r: clampReps(set.r), w: clampWeight(set.w ?? 0) } : { r: clampReps(set.r) };
-  return { ex: { ...(prev?.ex ?? {}), [e.id]: [...have, clean] } };
+  return { ex: { ...(prev?.ex ?? {}), [e.id]: [...have, clean] }, s: prev?.s ?? Date.now() };
 }
 
 export function undoLastSet(prev: LiftSession | undefined, id: string): LiftSession {
   const have = setsDone(prev, id);
-  return { ex: { ...(prev?.ex ?? {}), [id]: have.slice(0, -1) } };
+  return { ex: { ...(prev?.ex ?? {}), [id]: have.slice(0, -1) }, s: prev?.s };
 }
 
 /** The first exercise with sets still to do, or null when the workout is finished. */
