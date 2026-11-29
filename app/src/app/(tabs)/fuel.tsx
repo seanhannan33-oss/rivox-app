@@ -1,11 +1,14 @@
-import { useState } from "react";
-import { Image, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Image, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, errorMessage, estimateMeal, type MealEstimate } from "../../api";
 import { Body, Button, ErrorText, Label, Screen } from "../../components/ui";
 import {
   SLOTS,
   bySlot,
   clampGrams,
+  macroTotals,
+  mealProtein,
   statusLine,
   targetFor,
   timeLabel,
@@ -28,15 +31,24 @@ export default membersOnly(Fuel);
 function Fuel() {
   const rankLabel = useRankLabel();
   const s = useS();
+  const colors = useColors();
   const { email, token, access, signOut } = useSession();
   const { today, entry: dayEntry } = useDayLog();
-  const { ready, profile, entries, setProfile, add, remove } = useFuel(email, today);
+  const router = useRouter();
+  const { ready, profile, entries, yesterday, meals, setProfile, add, addMany, remove, saveMeal, removeMeal, reload } = useFuel(email, today);
+  // Coming back from the search or scan screen: pick up what was logged there.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
   const hasNoCurfew = (access?.products ?? []).includes("no_curfew");
 
   const [editingWeight, setEditingWeight] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ estimate: MealEstimate; grams: number } | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
 
   async function snap(from: "camera" | "library") {
     if (!token || busy) return;
@@ -69,6 +81,8 @@ function Fuel() {
 
   const sum = total(entries);
   const slots = bySlot(entries);
+  const macros = macroTotals(entries);
+  const yesterdayProtein = total(yesterday);
 
   return (
     <Screen bottomInset={false} flush>
@@ -107,6 +121,12 @@ function Fuel() {
               <Text style={s.target}>/ {profile.target} g</Text>
             </View>
             <Text style={s.status}>{statusLine(sum, profile.target)}</Text>
+            {macros.counted > 0 ? (
+              <Text style={s.macros} accessibilityLabel={`${macros.kcal} calories, ${macros.carbs} grams of carbs, ${macros.fat} grams of fat`}>
+                {macros.kcal.toLocaleString()} kcal · {macros.carbs} g carbs · {macros.fat} g fat
+                {macros.counted < entries.length ? "  (searched and scanned foods only)" : ""}
+              </Text>
+            ) : null}
 
             <View style={s.bar} accessibilityLabel={`${sum} of ${profile.target} grams of protein today`}>
               {SLOTS.map((slot) => (
@@ -145,7 +165,22 @@ function Fuel() {
               </View>
             ) : (
               <>
-                <Button title={busy ? "READING YOUR PLATE" : "SNAP YOUR PLATE"} busy={busy} onPress={() => void snap("camera")} />
+                <View style={s.pair}>
+                  <View style={s.half}>
+                    <Button title="SEARCH" onPress={() => router.push("/food")} />
+                  </View>
+                  <View style={s.half}>
+                    <Button title="SCAN" variant="outline" onPress={() => router.push("/scan")} />
+                  </View>
+                </View>
+                <View style={s.snap}>
+                  <Button
+                    title={busy ? "READING YOUR PLATE" : "SNAP YOUR PLATE"}
+                    variant="outline"
+                    busy={busy}
+                    onPress={() => void snap("camera")}
+                  />
+                </View>
                 <Pressable onPress={() => void snap("library")} disabled={busy} accessibilityRole="button" style={s.linkRow}>
                   <Text style={s.link}>Or pick a photo you already took</Text>
                 </Pressable>
@@ -153,7 +188,50 @@ function Fuel() {
             )}
             <ErrorText>{error}</ErrorText>
 
-            <Label style={s.section}>NO CAMERA? TAP IT IN.</Label>
+            {entries.length === 0 && yesterday.length > 0 ? (
+              <Pressable
+                onPress={() => addMany(yesterday.map(({ id: _id, at: _at, ...item }) => item))}
+                accessibilityRole="button"
+                style={({ pressed }) => [s.again, pressed && s.pressed]}
+              >
+                <Text style={s.againTitle}>SAME AS YESTERDAY</Text>
+                <Text style={s.againSub}>
+                  {yesterday.length} {yesterday.length === 1 ? "plate" : "plates"}, {yesterdayProtein} g protein. One tap.
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {meals.length > 0 ? (
+              <>
+                <Label style={s.section}>YOUR MEALS</Label>
+                <View style={s.mealWrap}>
+                  {meals.map((m) => (
+                    <Pressable
+                      key={m.id}
+                      onPress={() => addMany(m.items)}
+                      onLongPress={() =>
+                        Alert.alert(`Remove "${m.name}"?`, "It comes off your saved meals. Nothing you logged changes.", [
+                          { text: "Keep it", style: "cancel" },
+                          { text: "Remove", style: "destructive", onPress: () => removeMeal(m.id) },
+                        ])
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Log ${m.name}, ${mealProtein(m)} grams of protein`}
+                      accessibilityHint="Hold to remove this saved meal"
+                      style={({ pressed }) => [s.meal, pressed && s.pressed]}
+                    >
+                      <Text style={s.mealName} numberOfLines={1}>
+                        {m.name}
+                      </Text>
+                      <Text style={s.mealGrams}>{mealProtein(m)} g</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={s.hintLeft}>Tap to log it. Hold to remove it.</Text>
+              </>
+            ) : null}
+
+            <Label style={s.section}>IN A HURRY? TAP IT IN.</Label>
             <View style={s.quick}>
               {QUICK.map((g) => (
                 <Pressable
@@ -185,7 +263,9 @@ function Fuel() {
                 <View key={e.id} style={s.row}>
                   <View style={s.rowText}>
                     <Text style={s.rowTitle}>{e.label}</Text>
-                    <Text style={s.rowSub}>{timeLabel(e.at)}</Text>
+                    <Text style={s.rowSub}>
+                      {[e.portion, e.kcal !== undefined ? `${e.kcal} kcal` : null, timeLabel(e.at)].filter(Boolean).join(" · ")}
+                    </Text>
                   </View>
                   <Text style={s.rowGrams}>{e.grams} g</Text>
                   <Pressable
@@ -201,6 +281,41 @@ function Fuel() {
               ))
             )}
 
+            {entries.length > 0 ? (
+              naming === null ? (
+                <Pressable onPress={() => setNaming("")} accessibilityRole="button" style={s.linkRow}>
+                  <Text style={s.link}>Eat this a lot? Save today as a meal</Text>
+                </Pressable>
+              ) : (
+                <View style={s.nameRow}>
+                  <TextInput
+                    style={s.nameInput}
+                    value={naming}
+                    onChangeText={(t) => setNaming(t.slice(0, 30))}
+                    placeholder="Name it. Workday, Leg day"
+                    placeholderTextColor={colors.muted}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      saveMeal(naming);
+                      setNaming(null);
+                    }}
+                    accessibilityLabel="Name for this saved meal"
+                  />
+                  <Pressable
+                    onPress={() => {
+                      saveMeal(naming);
+                      setNaming(null);
+                    }}
+                    accessibilityRole="button"
+                    style={s.nameSave}
+                  >
+                    <Text style={s.nameSaveText}>SAVE</Text>
+                  </Pressable>
+                </View>
+              )
+            ) : null}
+
             <Pressable onPress={() => setEditingWeight(true)} accessibilityRole="button" style={s.linkRow}>
               <Text style={s.muted}>
                 Target: {profile.target} g a day, from {profile.weight} {profile.unit}. <Text style={s.link}>Change</Text>
@@ -210,7 +325,7 @@ function Fuel() {
         )}
 
         <Text style={s.fine}>
-          Protein numbers from photos are estimates. The target is a general guide for healthy adults, not medical
+          Numbers from photos are estimates, and searched or scanned foods come from public databases that can be off. The target is a general guide for healthy adults, not medical
           advice. If you have a kidney condition or a doctor has given you a number, use theirs.
         </Text>
         {hasNoCurfew ? (
@@ -357,6 +472,51 @@ const useS = themed((colors) =>
   },
   roundText: { fontFamily: fonts.headline, color: colors.text, fontSize: 26, lineHeight: 30 },
   hint: { fontFamily: fonts.body, color: colors.muted, fontSize: 12, textAlign: "center", marginBottom: 14 },
+  macros: { fontFamily: fonts.medium, color: colors.secondary, fontSize: 13, marginTop: 4 },
+  pair: { flexDirection: "row", gap: 10 },
+  half: { flex: 1 },
+  snap: { marginTop: 10 },
+  again: {
+    backgroundColor: colors.panel,
+    borderWidth: 2,
+    borderColor: colors.outline,
+    borderRadius: radius.md,
+    padding: 16,
+    marginTop: 6,
+  },
+  againTitle: { fontFamily: fonts.headline, color: colors.accent, fontSize: 20 },
+  againSub: { fontFamily: fonts.body, color: colors.secondary, fontSize: 13, marginTop: 2 },
+  mealWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  meal: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    maxWidth: "100%",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    backgroundColor: colors.panel,
+    paddingHorizontal: 12,
+  },
+  mealName: { fontFamily: fonts.medium, color: colors.text, fontSize: 14, flexShrink: 1 },
+  mealGrams: { fontFamily: fonts.headline, color: colors.accent, fontSize: 15 },
+  hintLeft: { fontFamily: fonts.body, color: colors.muted, fontSize: 12, marginTop: 8 },
+  nameRow: { flexDirection: "row", gap: 8, marginTop: 8, marginBottom: 6 },
+  nameInput: {
+    flex: 1,
+    minHeight: 48,
+    backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    color: colors.text,
+    fontFamily: fonts.medium,
+    fontSize: 15,
+    paddingHorizontal: 12,
+  },
+  nameSave: { minHeight: 48, paddingHorizontal: 18, borderRadius: radius.sm, backgroundColor: colors.yellow, alignItems: "center", justifyContent: "center" },
+  nameSaveText: { fontFamily: fonts.headline, color: colors.ink, fontSize: 15 },
   linkRow: { alignItems: "center", paddingVertical: 14 },
   link: { fontFamily: fonts.bold, color: colors.accent, fontSize: 14 },
   muted: { fontFamily: fonts.body, color: colors.muted, fontSize: 13, textAlign: "center" },

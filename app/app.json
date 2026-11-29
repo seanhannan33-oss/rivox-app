@@ -43,12 +43,19 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Rivox uses the camera so you can photograph a meal and get a protein estimate.",
+          "cameraPermission": "Rivox uses the camera to scan food barcodes and photograph meals for your protein log.",
           "photosPermission": "Rivox lets you pick a meal photo to get a protein estimate.",
           "microphonePermission": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Rivox uses the camera to scan food barcodes and photograph meals for your protein log.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

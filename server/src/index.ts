@@ -8,6 +8,7 @@ import { ExpoPushSender } from "./push.ts";
 import { ShopifyRewardIssuer, type RewardIssuer } from "./rewards.ts";
 import { ShopifyShop, type Shop } from "./shop.ts";
 import { shopifyReady } from "./shopify.ts";
+import { PublicFoodLookup } from "./food.ts";
 import { MemoryStore, type Store } from "./store.ts";
 import { AnthropicMealEstimator, type MealEstimator } from "./vision.ts";
 
@@ -45,6 +46,12 @@ if (config.anthropicApiKey) {
   console.warn("Meal photos: off. Set ANTHROPIC_API_KEY to switch them on.");
 }
 
+// Food search works out of the box on USDA's shared demo key, which only allows a handful of
+// searches an hour. A free key of our own lifts that to 1,000 an hour.
+const foods = new PublicFoodLookup(config.usdaApiKey || "DEMO_KEY", `RivoxApp/1.0 (${config.shopify.siteUrl})`);
+if (config.usdaApiKey) console.log("Food search: on.");
+else console.warn("Food search: on, using the shared demo key (about 30 searches an hour). Set USDA_API_KEY for real use.");
+
 let rewards: RewardIssuer | undefined;
 let shop: Shop | undefined;
 if (shopifyReady(config.shopify)) {
@@ -61,7 +68,7 @@ if (shopifyReady(config.shopify)) {
   console.warn(`Rewards and shop: off. Points still add up. Missing or empty: ${missing.join(", ")}.`);
 }
 
-const app = createApp({ config, store, loop: new HttpLoopClient(config.loop), email, meals, push: new ExpoPushSender(config.expoAccessToken), rewards, shop });
+const app = createApp({ config, store, loop: new HttpLoopClient(config.loop), email, meals, push: new ExpoPushSender(config.expoAccessToken), rewards, shop, foods });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Rivox app server listening on port ${info.port}`);

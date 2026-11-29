@@ -31,6 +31,11 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="orders" />
       </Stack.Protected>
+      {/* The food log belongs to subscribers. */}
+      <Stack.Protected guard={status === "member"}>
+        <Stack.Screen name="food" />
+        <Stack.Screen name="scan" />
+      </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>

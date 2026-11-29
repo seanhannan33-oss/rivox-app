@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
 import { decideAccess, type Access } from "./access.ts";
 import {
@@ -18,6 +18,7 @@ import type { LoopClient } from "./loop.ts";
 import { createSession, readSession } from "./session.ts";
 import { WindowLimiter, clientIp, forwardedCount } from "./limits.ts";
 import { bonusesFor, streakState } from "./points.ts";
+import { cleanQuery, isBarcode, type FoodLookup } from "./food.ts";
 import { inAudience, isPushToken, parsePush, type PushSender } from "./push.ts";
 import type { RewardIssuer } from "./rewards.ts";
 import type { Shop } from "./shop.ts";
@@ -34,6 +35,7 @@ export interface Deps {
   email: EmailSender;
   /** Missing when the meal photo feature is switched off. */
   meals?: MealEstimator;
+  foods?: FoodLookup;
   push: PushSender;
   /** Missing when reward codes can't be issued yet (no Shopify key). Points still add up. */
   rewards?: RewardIssuer;
@@ -366,6 +368,47 @@ export function createApp(deps: Deps) {
     } catch (err) {
       console.error("Meal estimate failed:", err);
       return c.json({ error: "photo_failed" }, 502);
+    }
+  });
+
+  // Food search and barcode lookup for the Fuel log. Subscribers only, capped per day.
+  // Only the search words or the barcode leave our server: nothing about who asked.
+  async function foodAsker(c: Context): Promise<{ error: Response } | { ok: true }> {
+    const address = sessionEmail(c);
+    if (!address) return { error: c.json({ error: "unauthorized" }, 401) };
+    const member = await store.getMember(address);
+    if (!member || !member.access.allowed) return { error: c.json({ error: "members_only" }, 403) };
+    if (!deps.foods) return { error: c.json({ error: "food_unavailable" }, 503) };
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const used = await store.bumpUsage(address, "food_lookup", day);
+    if (used > config.foodDailyLimit) return { error: c.json({ error: "food_limit" }, 429) };
+    return { ok: true };
+  }
+
+  app.get("/fuel/foods", async (c) => {
+    const q = cleanQuery(c.req.query("q") ?? "");
+    if (q.length < 2) return c.json({ error: "invalid_request" }, 400);
+    const asker = await foodAsker(c);
+    if ("error" in asker) return asker.error;
+    try {
+      return c.json({ foods: await deps.foods!.search(q) });
+    } catch (err) {
+      console.error("Food search failed:", err);
+      return c.json({ error: "food_failed" }, 502);
+    }
+  });
+
+  app.get("/fuel/barcode/:code", async (c) => {
+    const code = c.req.param("code");
+    if (!isBarcode(code)) return c.json({ error: "invalid_request" }, 400);
+    const asker = await foodAsker(c);
+    if ("error" in asker) return asker.error;
+    try {
+      const food = await deps.foods!.barcode(code);
+      return food ? c.json({ food }) : c.json({ error: "food_not_found" }, 404);
+    } catch (err) {
+      console.error("Barcode lookup failed:", err);
+      return c.json({ error: "food_failed" }, 502);
     }
   });
 

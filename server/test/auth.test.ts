@@ -8,6 +8,7 @@ import { MemoryStore } from "../src/store.ts";
 import type { PushMessage } from "../src/push.ts";
 import type { RewardIssuer } from "../src/rewards.ts";
 import type { Shop } from "../src/shop.ts";
+import type { FoodLookup } from "../src/food.ts";
 import type { MealEstimator } from "../src/vision.ts";
 
 const config: Config = {
@@ -32,6 +33,8 @@ const config: Config = {
   anthropicApiKey: "",
   visionModel: "test-model",
   photoDailyLimit: 2,
+  usdaApiKey: "",
+  foodDailyLimit: 3,
   trustedProxyHops: 1,
   codeDailyLimit: 4,
   expoAccessToken: "",
@@ -51,6 +54,7 @@ function setup(
   meals?: MealEstimator,
   rewards?: RewardIssuer,
   shop?: Shop,
+  foods?: FoodLookup,
 ) {
   const sent: { to: string; code: string }[] = [];
   const pushed: { tokens: string[]; message: PushMessage }[] = [];
@@ -62,6 +66,7 @@ function setup(
     meals,
     rewards,
     shop,
+    foods,
     push: {
       send: async (tokens, message) => {
         pushed.push({ tokens, message });
@@ -843,4 +848,33 @@ test("the shop is off without a key, and a Shopify failure is reported plainly",
   const auth = { Authorization: `Bearer ${(await b.signIn("a@example.com")).body.token}` };
   assert.equal((await b.app.request("/shop/products", { headers: auth })).status, 502);
   assert.equal((await b.app.request("/shop/orders", { headers: auth })).status, 502);
+});
+
+test("food search and barcode lookup: subscribers only, capped per day", async () => {
+  const asked: string[] = [];
+  const egg = { id: "usda:1", name: "Egg, whole", brand: "", per100: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5 }, serving: null };
+  const foods: FoodLookup = {
+    search: async (q) => {
+      asked.push(q);
+      return [egg];
+    },
+    barcode: async (code) => (code === "012345678905" ? egg : null),
+  };
+  const { app, signIn } = setup({ "a@example.com": [active("111")], "none@example.com": [] }, undefined, undefined, undefined, foods);
+  const member = { Authorization: `Bearer ${(await signIn("a@example.com")).body.token}` };
+  const free = { Authorization: `Bearer ${(await signIn("none@example.com")).body.token}` };
+
+  assert.equal((await app.request("/fuel/foods?q=eggs")).status, 401);
+  assert.equal((await app.request("/fuel/foods?q=eggs", { headers: free })).status, 403);
+  assert.equal((await app.request("/fuel/foods?q=e", { headers: member })).status, 400); // too short, and not counted
+
+  const found = await app.request("/fuel/foods?q=" + encodeURIComponent("eggs <script>"), { headers: member });
+  assert.equal(found.status, 200);
+  assert.deepEqual(((await found.json()) as any).foods, [egg]);
+  assert.deepEqual(asked, ["eggs script"]); // only plain words are passed on
+
+  assert.equal((await app.request("/fuel/barcode/abc", { headers: member })).status, 400);
+  assert.equal((await app.request("/fuel/barcode/012345678905", { headers: member })).status, 200);
+  assert.equal((await app.request("/fuel/barcode/999999999999", { headers: member })).status, 404);
+  assert.equal((await app.request("/fuel/foods?q=rice", { headers: member })).status, 429); // fourth lookup today, limit is 3
 });

@@ -1,3 +1,4 @@
+import type { Food } from "./lib/fuel";
 import { API_URL } from "./config";
 
 export type Product = "no_curfew" | "pouches";
@@ -205,6 +206,16 @@ export function redeemReward(token: string, rewardId: string): Promise<{ claimed
   });
 }
 
+/** Foods matching some words. Only the words are sent, nothing about what they ate or when. */
+export function fetchFoods(token: string, query: string): Promise<{ foods: Food[] }> {
+  return call(`/fuel/foods?q=${encodeURIComponent(query)}`, { headers: { authorization: `Bearer ${token}` } });
+}
+
+/** The food behind a barcode. */
+export function fetchBarcode(token: string, code: string): Promise<{ food: Food }> {
+  return call(`/fuel/barcode/${encodeURIComponent(code)}`, { headers: { authorization: `Bearer ${token}` } });
+}
+
 /** Deletes everything the server holds for this account. Their subscription is not affected. */
 export function deleteAccount(token: string): Promise<{ ok: true }> {
   return call("/me", { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
@@ -238,6 +249,14 @@ export function errorMessage(err: unknown): string {
       return "That photo didn't go through. Try another.";
     case "photo_failed":
       return "Couldn't read that plate. Try again, or tap a number.";
+    case "food_unavailable":
+      return "Food search isn't switched on yet. Snap your plate instead.";
+    case "food_limit":
+      return "That's a lot of searching for one day. Try again tomorrow.";
+    case "food_not_found":
+      return "That barcode isn't in the database. Search for it by name.";
+    case "food_failed":
+      return "Couldn't reach the food database. Try again.";
     case "shop_unavailable":
       return "The shop isn't open in the app yet.";
     case "shop_failed":

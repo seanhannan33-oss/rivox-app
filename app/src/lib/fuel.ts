@@ -13,9 +13,41 @@ export interface FuelEntry {
   id: string;
   /** ms since epoch. */
   at: number;
+  /** Grams of protein. */
   grams: number;
   label: string;
-  source: "photo" | "quick";
+  source: "photo" | "quick" | "food" | "scan" | "meal";
+  /** Set when the food came from search or a barcode, where the full numbers are known. */
+  kcal?: number;
+  carbs?: number;
+  fat?: number;
+  /** How much they ate, in words: "150 g" or "2 servings". */
+  portion?: string;
+}
+
+/** What a logged item is, without when it was logged. This is what a saved meal keeps. */
+export type FuelItem = Omit<FuelEntry, "id" | "at">;
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: FuelItem[];
+}
+
+export interface FoodMacros {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** A food from search or a barcode. Numbers are per 100 g. */
+export interface Food {
+  id: string;
+  name: string;
+  brand: string;
+  per100: FoodMacros;
+  serving: { grams: number; label: string } | null;
 }
 
 /**
@@ -85,3 +117,77 @@ export function pruneFuel(days: FuelDays, cutoffKey: string): FuelDays {
   for (const [k, v] of Object.entries(days)) if (k >= cutoffKey && v.length > 0) out[k] = v;
   return out;
 }
+
+/** How much of a food they ate. Kept in a sane range so a typo can't log a kilo of butter. */
+export function clampAmount(grams: number): number {
+  if (!Number.isFinite(grams)) return 0;
+  return Math.max(0, Math.min(2000, Math.round(grams)));
+}
+
+/** A food and an amount, as something to log. */
+export function portionOf(food: Food, grams: number, source: "food" | "scan"): FuelItem {
+  const g = clampAmount(grams);
+  const k = g / 100;
+  const servings = food.serving ? g / food.serving.grams : 0;
+  const whole = food.serving && Math.abs(servings - Math.round(servings)) < 0.01 && servings >= 1;
+  return {
+    grams: clampGrams(food.per100.protein * k),
+    kcal: Math.round(food.per100.kcal * k),
+    carbs: Math.round(food.per100.carbs * k),
+    fat: Math.round(food.per100.fat * k),
+    label: food.brand ? `${food.name}, ${food.brand}` : food.name,
+    portion: whole ? `${Math.round(servings)} × ${food.serving!.label}` : `${g} g`,
+    source,
+  };
+}
+
+export interface DayMacros {
+  kcal: number;
+  carbs: number;
+  fat: number;
+  /** How many of the day's entries had full numbers. Photos and quick adds only carry protein. */
+  counted: number;
+}
+
+export function macroTotals(entries: FuelEntry[]): DayMacros {
+  const out: DayMacros = { kcal: 0, carbs: 0, fat: 0, counted: 0 };
+  for (const e of entries) {
+    if (e.kcal === undefined) continue;
+    out.kcal += e.kcal;
+    out.carbs += e.carbs ?? 0;
+    out.fat += e.fat ?? 0;
+    out.counted += 1;
+  }
+  return out;
+}
+
+const itemOf = ({ id: _id, at: _at, ...item }: FuelEntry): FuelItem => item;
+
+/** The last few different foods they logged from search or a scan, newest first, for one-tap logging again. */
+export function recentItems(days: FuelDays, limit = 8): FuelItem[] {
+  const seen = new Set<string>();
+  const out: FuelItem[] = [];
+  const all = Object.keys(days)
+    .sort()
+    .reverse()
+    .flatMap((k) => [...(days[k] ?? [])].reverse());
+  for (const e of all) {
+    if (e.source !== "food" && e.source !== "scan") continue;
+    const key = `${e.label}|${e.portion ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(itemOf(e));
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** A day's entries as a meal to save. Empty names get a plain one. */
+export function mealFrom(name: string, entries: FuelEntry[], id: string): SavedMeal | null {
+  if (entries.length === 0) return null;
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, 30) || "My usual";
+  return { id, name: clean, items: entries.map((e) => ({ ...itemOf(e), source: "meal" as const })) };
+}
+
+export const mealProtein = (meal: SavedMeal) => meal.items.reduce((n, i) => n + i.grams, 0);
+export const MAX_MEALS = 12;
