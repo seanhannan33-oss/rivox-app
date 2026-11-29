@@ -1,16 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakdown, bump, clampDrinkMg, mgOf, clockText, lastCall, line, pastLastCall, shiftBedtime, totalMg } from "./caffeine.ts";
+import { breakdown, bump, clampDrinkMg, count, drinkAmounts, mgOf, clockText, lastCall, line, pastLastCall, shiftBedtime, totalMg } from "./caffeine.ts";
 
-test("the day's caffeine adds up across pouches, gum and coffee", () => {
+test("the day's caffeine adds up across pouches, gum, coffee and energy drinks", () => {
   assert.equal(totalMg(undefined), 0);
-  assert.equal(totalMg({ pouches: 2, gum: 1, coffee: 1 }), 255);
-  assert.equal(breakdown({ pouches: 2, gum: 1, coffee: 3 }), "2 pouches, 1 gum, 3 coffees");
+  const day = { pouches: 2, gum: 1, drinks: [{ k: "coffee" as const, mg: 95 }] };
+  assert.equal(totalMg(day), 255);
+  assert.equal(breakdown({ pouches: 2, gum: 1, drinks: [{ k: "coffee", mg: 95 }, { k: "coffee", mg: 95 }, { k: "energy", mg: 200 }] }), "2 pouches, 1 gum, 2 coffees, 1 energy drink");
   assert.equal(breakdown({}), "");
-  assert.equal(totalMg({ energy: 1, pouches: 1 }), 260);
-  assert.equal(breakdown({ energy: 2 }), "2 energy drinks");
   assert.deepEqual(bump({ caps: true }, "gum", 1), { caps: true, gum: 1 });
   assert.deepEqual(bump({ gum: 0 }, "gum", -1), { gum: 0 });
+});
+
+test("two drinks with different caffeine keep their own amounts", () => {
+  let day = bump(undefined, "energy", 1, { coffee: 95, energy: 300 });
+  day = bump(day, "energy", 1, { coffee: 95, energy: 160 }); // a smaller can later, after changing the setting
+  day = bump(day, "coffee", 1, { coffee: 150, energy: 160 });
+  assert.deepEqual(day.drinks, [{ k: "energy", mg: 300 }, { k: "energy", mg: 160 }, { k: "coffee", mg: 150 }]);
+  assert.equal(totalMg(day), 610);
+  assert.equal(count(day, "energy"), 2);
+  assert.equal(drinkAmounts(day, "energy"), "300 + 160 mg");
+  assert.equal(drinkAmounts(day, "coffee"), "150 mg");
+  assert.equal(drinkAmounts(day, "energy").length > 0 && drinkAmounts({}, "energy"), "");
+  // Taking one off removes the most recent of that kind and leaves the rest alone.
+  day = bump(day, "energy", -1);
+  assert.deepEqual(day.drinks, [{ k: "energy", mg: 300 }, { k: "coffee", mg: 150 }]);
+  assert.deepEqual(bump({}, "coffee", -1), {});
+  assert.equal(drinkAmounts({ drinks: [{ k: "coffee", mg: 95 }, { k: "coffee", mg: 95 }] }, "coffee"), "190 mg");
 });
 
 test("last call is eight hours before bed, including bedtimes past midnight", () => {
@@ -42,9 +58,8 @@ test("the line under the number fits the situation", () => {
   assert.match(line(460, true), /Over 400/);
 });
 
-test("coffee and energy drinks use their own numbers when set, pouches and gum never change", () => {
+test("the setting decides what the next drink is logged at, pouches and gum never change", () => {
   const mine = { coffee: 150, energy: 300 };
-  assert.equal(totalMg({ pouches: 1, gum: 1, coffee: 1, energy: 1 }, mine), 550);
   assert.equal(mgOf("pouches", mine), 60);
   assert.equal(mgOf("energy", mine), 300);
   assert.equal(mgOf("coffee"), 95);

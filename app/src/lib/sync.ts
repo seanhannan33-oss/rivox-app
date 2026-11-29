@@ -47,8 +47,13 @@ export function readDays(value: unknown): DaysDoc | null {
     if (typeof v.caps === "boolean") e.caps = v.caps;
     if (typeof v.pouches === "number" && Number.isFinite(v.pouches)) e.pouches = Math.max(0, Math.min(200, Math.round(v.pouches)));
     if (typeof v.gum === "number" && Number.isFinite(v.gum)) e.gum = Math.max(0, Math.min(200, Math.round(v.gum)));
-    if (typeof v.coffee === "number" && Number.isFinite(v.coffee)) e.coffee = Math.max(0, Math.min(200, Math.round(v.coffee)));
-    if (typeof v.energy === "number" && Number.isFinite(v.energy)) e.energy = Math.max(0, Math.min(200, Math.round(v.energy)));
+    if (Array.isArray(v.drinks)) {
+      e.drinks = v.drinks
+        .filter(isObject)
+        .filter((d) => (d.k === "coffee" || d.k === "energy") && typeof d.mg === "number" && Number.isFinite(d.mg))
+        .slice(0, 40)
+        .map((d) => ({ k: d.k as "coffee" | "energy", mg: Math.max(0, Math.min(500, Math.round(d.mg as number))) }));
+    }
     if (Array.isArray(v.habits)) e.habits = v.habits.filter((h): h is string => typeof h === "string").slice(0, 20);
     if (typeof v.t === "number" && Number.isFinite(v.t)) e.t = v.t;
     log[k] = e;

@@ -16,7 +16,14 @@ export const DAILY_GUIDE_MG = 400;
 export const HOURS_BEFORE_BED = 8;
 export const DEFAULT_BEDTIME = 22 * 60 + 30;
 
-const count = (e: DayEntry | undefined, key: SourceKey) => Math.max(0, e?.[key] ?? 0);
+type DrinkKey = "coffee" | "energy";
+const isDrink = (key: SourceKey): key is DrinkKey => key === "coffee" || key === "energy";
+
+/** How many of a source they've logged today. */
+export function count(e: DayEntry | undefined, key: SourceKey): number {
+  if (isDrink(key)) return (e?.drinks ?? []).filter((d) => d.k === key).length;
+  return Math.max(0, e?.[key] ?? 0);
+}
 
 /** Their own numbers for coffee and energy drinks, since a cold brew isn't a diner coffee. Pouches and gum are fixed by the label. */
 export interface DrinkMg {
@@ -28,18 +35,34 @@ export const DRINK_STEP = 5;
 
 export const clampDrinkMg = (n: number) => (Number.isFinite(n) ? Math.max(10, Math.min(500, Math.round(n / DRINK_STEP) * DRINK_STEP)) : 0);
 
-/** Milligrams for one of a source, using their own number where they've set one. */
+/** Milligrams the next one of a source will be logged at. */
 export function mgOf(key: SourceKey, drinks: DrinkMg = DEFAULT_DRINK_MG): number {
-  if (key === "coffee" || key === "energy") return drinks[key];
+  if (isDrink(key)) return drinks[key];
   return SOURCES.find((s) => s.key === key)!.mg;
 }
 
-export function totalMg(e: DayEntry | undefined, drinks: DrinkMg = DEFAULT_DRINK_MG): number {
-  return SOURCES.reduce((sum, s) => sum + count(e, s.key) * mgOf(s.key, drinks), 0);
+/** Each coffee and energy drink counts at the amount it was logged with, so changing the setting later doesn't rewrite the morning. */
+export function totalMg(e: DayEntry | undefined): number {
+  const fixed = SOURCES.filter((s) => !isDrink(s.key)).reduce((sum, s) => sum + count(e, s.key) * s.mg, 0);
+  return fixed + (e?.drinks ?? []).reduce((sum, d) => sum + d.mg, 0);
 }
 
-export function bump(e: DayEntry | undefined, key: SourceKey, by: 1 | -1): DayEntry {
-  return { ...(e ?? {}), [key]: Math.max(0, Math.min(40, count(e, key) + by)) };
+/** Logs one more, or takes the most recent one off. A drink is logged at the amount passed in. */
+export function bump(e: DayEntry | undefined, key: SourceKey, by: 1 | -1, drinks: DrinkMg = DEFAULT_DRINK_MG): DayEntry {
+  const base = e ?? {};
+  if (!isDrink(key)) return { ...base, [key]: Math.max(0, Math.min(40, count(e, key) + by)) };
+  const list = base.drinks ?? [];
+  if (by === 1) return list.length >= 40 ? base : { ...base, drinks: [...list, { k: key, mg: drinks[key] }] };
+  const last = list.map((d) => d.k).lastIndexOf(key);
+  return last === -1 ? base : { ...base, drinks: list.filter((_, i) => i !== last) };
+}
+
+/** "150 + 95 mg" for a drink logged at different amounts, "190 mg" otherwise. Empty when none. */
+export function drinkAmounts(e: DayEntry | undefined, key: DrinkKey): string {
+  const mgs = (e?.drinks ?? []).filter((d) => d.k === key).map((d) => d.mg);
+  if (mgs.length === 0) return "";
+  const same = mgs.every((m) => m === mgs[0]);
+  return same ? `${mgs.reduce((a, c) => a + c, 0)} mg` : `${mgs.join(" + ")} mg`;
 }
 
 /** "2 pouches, 1 coffee" */

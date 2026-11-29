@@ -5,10 +5,8 @@ export interface DayEntry {
   pouches?: number;
   /** Pieces of Energy + Focus Gum. */
   gum?: number;
-  /** Cups of coffee, so the caffeine total is honest. */
-  coffee?: number;
-  /** Energy drinks. */
-  energy?: number;
+  /** Coffees and energy drinks, each with the caffeine it was logged at, so two different cans add up right. */
+  drinks?: { k: "coffee" | "energy"; mg: number }[];
   habits?: string[];
   /** When this day was last changed, ms since epoch. Used to merge with the server. */
   t?: number;

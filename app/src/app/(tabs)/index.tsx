@@ -24,6 +24,8 @@ import {
   DRINK_STEP,
   SOURCES,
   bump,
+  count,
+  drinkAmounts,
   mgOf,
   clockText,
   lastCall,
@@ -85,7 +87,7 @@ function Today() {
   }
 
   const { bedtime, drinks, setBedtime, setDrinkMg } = useBedtime(email);
-  const mg = totalMg(entry, drinks);
+  const mg = totalMg(entry);
   const [editingDrinks, setEditingDrinks] = useState(false);
   // Re-check the clock each minute so "past last call" flips on time.
   const [minute, setMinute] = useState(() => minutesNow(new Date()));
@@ -169,11 +171,12 @@ function Today() {
 
           <View style={s.sources}>
             {SOURCES.map((src) => {
-              const n = entry[src.key] ?? 0;
+              const n = count(entry, src.key);
+              const logged = src.key === "coffee" || src.key === "energy" ? drinkAmounts(entry, src.key) : "";
               return (
                 <View key={src.key} style={s.source}>
                   <Pressable
-                    onPress={() => update((e) => bump(e, src.key, 1))}
+                    onPress={() => update((e) => bump(e, src.key, 1, drinks))}
                     disabled={!ready}
                     accessibilityRole="button"
                     accessibilityLabel={`Log one ${src.name.toLowerCase()}, ${mgOf(src.key, drinks)} milligrams`}
@@ -191,6 +194,7 @@ function Today() {
                     style={s.sourceCount}
                   >
                     <Text style={[s.sourceN, n === 0 && s.sourceNOff]}>{n === 0 ? "0" : `${n}  −`}</Text>
+                    {n > 1 && logged ? <Text style={s.sourceLogged}>{logged}</Text> : null}
                   </Pressable>
                 </View>
               );
@@ -201,7 +205,7 @@ function Today() {
             <View style={s.drinks}>
               {(["coffee", "energy"] as const).map((d) => (
                 <View key={d} style={s.drinkRow}>
-                  <Text style={s.drinkName}>{d === "coffee" ? "My coffee" : "My energy drink"}</Text>
+                  <Text style={s.drinkName}>{d === "coffee" ? "Next coffee" : "Next energy drink"}</Text>
                   <Pressable
                     onPress={() => setDrinkMg(d, drinks[d] - DRINK_STEP)}
                     accessibilityRole="button"
@@ -234,7 +238,7 @@ function Today() {
             </View>
           ) : (
             <Pressable onPress={() => setEditingDrinks(true)} accessibilityRole="button" style={s.drinkDone}>
-              <Text style={s.drinkLink}>Different coffee or can? Set your own mg</Text>
+              <Text style={s.drinkLink}>Different coffee or can? Change the mg first</Text>
             </Pressable>
           )}
 
@@ -254,7 +258,7 @@ function Today() {
           </View>
           <Text style={s.caffFine}>
             {DAILY_GUIDE_MG} mg a day is the amount the FDA cites as not generally associated with negative effects for most
-            adults. Coffee starts at about 95 mg a cup and an energy drink at 200 mg. Set your own if yours is different. Sensitive to caffeine, pregnant, or on medication? Ask your
+            adults. Coffee starts at about 95 mg a cup and an energy drink at 200 mg. Change the number before you log a different one. Each drink keeps the amount it was logged at. Sensitive to caffeine, pregnant, or on medication? Ask your
             doctor what's right for you.
           </Text>
         </View>
@@ -519,9 +523,10 @@ const useS = themed((colors) =>
   sourceName: { fontFamily: fonts.headline, color: colors.accent, fontSize: 15 },
   sourceNameOurs: { color: colors.ink },
   sourceMg: { fontFamily: fonts.bold, color: colors.muted, fontSize: 11, marginTop: 1 },
-  sourceCount: { minHeight: 36, alignItems: "center", justifyContent: "center" },
+  sourceCount: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   sourceN: { fontFamily: fonts.headline, color: colors.text, fontSize: 16 },
   sourceNOff: { color: colors.muted },
+  sourceLogged: { fontFamily: fonts.body, color: colors.muted, fontSize: 11 },
   drinks: { marginTop: 4 },
   drinkRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
   drinkName: { flex: 1, fontFamily: fonts.medium, color: colors.text, fontSize: 14 },
