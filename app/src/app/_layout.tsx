@@ -35,6 +35,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Protected guard={status === "member"}>
         <Stack.Screen name="food" />
         <Stack.Screen name="scan" />
+        <Stack.Screen name="labs" />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" />

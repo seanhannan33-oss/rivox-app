@@ -17,6 +17,7 @@ import { useDayLog } from "../../lib/useDayLog";
 import { errorMessage, type ProductDetail } from "../../api";
 import { useSession } from "../../session";
 import { membersOnly } from "../../components/MembersOnly";
+import { useRouter } from "expo-router";
 import { fonts, onPhoto, radius, themed } from "../../theme";
 
 const HABITS = [
@@ -31,6 +32,7 @@ export default membersOnly(Today);
 
 function Today() {
   const s = useS();
+  const router = useRouter();
   const { email, access, signOut, deleteAccount } = useSession();
   const { ready, entry, streak, savesNote, crowd, today, firstDay, update } = useDayLog();
   const rankLabel = useRankLabel();
@@ -180,6 +182,19 @@ function Today() {
             </Pressable>
           );
         })}
+
+        <Label style={s.section}>YOUR BLOODWORK</Label>
+        <Pressable
+          onPress={() => router.push("/labs")}
+          accessibilityRole="button"
+          style={({ pressed }) => [s.labs, pressed && s.labsPressed]}
+        >
+          <View style={s.labsText}>
+            <Text style={s.labsTitle}>TESTOSTERONE LOG</Text>
+            <Text style={s.labsSub}>Your lab results over time. Stays on this phone.</Text>
+          </View>
+          <Text style={s.labsArrow}>›</Text>
+        </Pressable>
 
         <Label style={s.section}>LOOK</Label>
         <AppearancePicker />
@@ -345,6 +360,20 @@ const useS = themed((colors) =>
   habitState: { fontFamily: fonts.bold, color: colors.muted, fontSize: 11, letterSpacing: 1, marginLeft: 12 },
   habitStateOn: { color: colors.accent },
   account: { alignItems: "center", paddingVertical: 24 },
+  labs: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: 16,
+  },
+  labsPressed: { transform: [{ scale: 0.98 }] },
+  labsText: { flex: 1 },
+  labsTitle: { fontFamily: fonts.headline, color: colors.text, fontSize: 20 },
+  labsSub: { fontFamily: fonts.body, color: colors.secondary, fontSize: 13, marginTop: 2 },
+  labsArrow: { fontFamily: fonts.headline, color: colors.accent, fontSize: 28, marginLeft: 10 },
   accountRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   accountLink: { fontFamily: fonts.bold, color: colors.muted, fontSize: 13, textDecorationLine: "underline" },
   signOutText: { fontFamily: fonts.body, color: colors.muted, fontSize: 13 },
